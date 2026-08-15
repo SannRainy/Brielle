@@ -1,4 +1,6 @@
-# Brielle
+<img width="1710" height="956" alt="Screenshot 2026-08-15 at 07 21 34" src="https://github.com/user-attachments/assets/557f8634-1e54-49d8-986e-c606dfad0ac6" />
+
+# Brielle - Quality Workspace Platform
 
 Brielle is a quality workspace for managing bug reports, projects, resolution progress, and team communication in one workflow. The application provides dedicated workspaces for Admins, Developers, and Clients while keeping their data connected.
 
