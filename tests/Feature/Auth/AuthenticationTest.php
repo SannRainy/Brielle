@@ -8,31 +8,31 @@ uses(RefreshDatabase::class);
 
 /** @test */
 it('can register a user successfully', function () {
-    $response = $this->postJson('/register', [
+    $response = $this->post('/register', [
         'name' => 'Afzaal',
         'email' => 'afzaal@example.com',
+        'phone' => '6281234567890',
+        'asal' => 'Jakarta',
         'password' => 'password123',
         'password_confirmation' => 'password123',
     ]);
 
-    $response->assertStatus(201);
-    $response->assertJsonStructure([
-        'message',
-        'user' => ['id', 'name', 'email', 'role']
-    ]);
+    $response->assertRedirect('/client/dashboard');
 
     expect(User::count())->toBe(1);
+    $this->assertAuthenticated();
+    expect((string) auth()->id())->toBe((string) User::first()->id);
 });
 
 /** @test */
 it('fails to register with invalid data', function () {
-    $response = $this->postJson('/register', [
+    $response = $this->from('/register')->post('/register', [
         'name' => '',
         'email' => 'not-an-email',
     ]);
 
-    $response->assertStatus(422);
-    $response->assertJsonValidationErrors(['name', 'email', 'password']);
+    $response->assertRedirect('/register');
+    $response->assertSessionHasErrors(['name', 'email', 'phone', 'asal', 'password']);
 });
 
 /** @test */
@@ -40,15 +40,17 @@ it('can login with correct credentials', function () {
     $user = User::factory()->create([
         'email' => 'login@example.com',
         'password' => Hash::make('secret123'),
+        'role' => 'client',
     ]);
 
-    $response = $this->postJson('/login', [
+    $response = $this->post('/login', [
         'email' => 'login@example.com',
         'password' => 'secret123',
     ]);
 
-    $response->assertStatus(200);
-    $response->assertJsonFragment(['message' => 'Login berhasil']);
+    $response->assertRedirect('/client/dashboard');
+    $this->assertAuthenticated();
+    expect((string) auth()->id())->toBe((string) $user->id);
 });
 
 /** @test */
@@ -58,13 +60,14 @@ it('fails to login with wrong credentials', function () {
         'password' => Hash::make('correctpass'),
     ]);
 
-    $response = $this->postJson('/login', [
+    $response = $this->from('/login')->post('/login', [
         'email' => 'wrong@example.com',
         'password' => 'wrongpass',
     ]);
 
-    $response->assertStatus(401);
-    $response->assertJsonFragment(['message' => 'Login gagal: email atau password salah']);
+    $response->assertRedirect('/login');
+    $response->assertSessionHasErrors(['email' => 'Login gagal: email atau password salah']);
+    $this->assertGuest();
 });
 
 /** @test */
@@ -73,10 +76,10 @@ it('can logout successfully', function () {
 
     $this->actingAs($user);
 
-    $response = $this->postJson('/logout');
+    $response = $this->post('/logout');
 
-    $response->assertStatus(200);
-    $response->assertJson(['message' => 'Logout berhasil']);
+    $response->assertRedirect(route('login'));
+    $this->assertGuest();
 });
 
 /** @test */

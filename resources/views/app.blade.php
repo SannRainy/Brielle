@@ -9,23 +9,21 @@
         (function() {
             const appearance = '{{ $appearance ?? "system" }}';
 
-            if (appearance === 'system') {
-                const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
-                if (prefersDark) {
-                    document.documentElement.classList.add('dark');
-                }
+            if (appearance === 'dark' || (appearance === 'system' && prefersDark)) {
+                document.documentElement.classList.add('dark');
             }
         })();
     </script>
 
     <style>
         html {
-            background-color: oklch(1 0 0);
+            background-color: #f4f1e9;
         }
 
         html.dark {
-            background-color: oklch(0.145 0 0);
+            background-color: #151713;
         }
     </style>
 
@@ -35,11 +33,9 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:ital,wght@0,100..700;1,100..700&display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&amp;family=Roboto+Mono:wght@400;500;600&amp;display=swap"
           rel="stylesheet">
 
     @routes
@@ -47,7 +43,7 @@
     @vite(['resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
     @inertiaHead
 </head>
-<body class="font-sans antialiased bg-gray-100 min-h-screen">
+<body class="min-h-screen antialiased">
 @inertia
 </body>
 </html>

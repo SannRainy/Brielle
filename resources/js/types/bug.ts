@@ -1,6 +1,6 @@
-import { User } from '@/types/user';
-import { Project } from '@/types/project';
 import { Attachment } from '@/types/Attachment';
+import { Project } from '@/types/project';
+import { User } from '@/types/user';
 
 export type BugType = 'Tampilan' | 'Performa' | 'Fitur' | 'Keamanan' | 'Error' | 'Lainnya';
 

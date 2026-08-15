@@ -4,5 +4,5 @@ export type User = {
     email: string;
     phone: string;
     asal: string;
-    role: 'developer' | 'client' | 'admin'
+    role: 'developer' | 'client' | 'admin';
 };

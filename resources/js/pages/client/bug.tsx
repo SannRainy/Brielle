@@ -1,354 +1,333 @@
-import React, { useMemo, useState, useEffect } from 'react';
-import { useForm, usePage, router, Head } from '@inertiajs/react';
-import AppLayout from '@/layouts/app-layout';
-import BugFormModal from '@/components/BugReportModal';
 import BugDetail from '@/components/BugDetail';
-import { Eye, Plus, Trash2, Filter, X, Search, ChevronDown, Loader2 } from 'lucide-react';
-import type { Bug } from '@/types/bug';
-import { useTour } from '@/tour/TourProvider'; // ⬅️ NEW
+import BugFormModal from '@/components/BugReportModal';
+import EmptyState from '@/components/EmptyState';
+import { PriorityBadge, StatusBadge, StatusDot, statusMeta } from '@/components/IssueBadge';
+import PageHeader from '@/components/PageHeader';
 import { useInfiniteScroll } from '@/hooks/use-infinite-scroll';
+import AppLayout from '@/layouts/app-layout';
+import { useTour } from '@/tour/TourProvider';
+import type { Bug } from '@/types/bug';
+import { Head, useForm, usePage } from '@inertiajs/react';
+import { Bug as BugIcon, CheckCircle2, Eye, Filter, FolderKanban, Loader2, Plus, RefreshCcw, Search, UserRound } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 
-type Project = { id: number; name: string; };
-type User = { id: number; name: string; role: 'developer' | 'client' | 'admin'; };
-type PageProps = { 
-  bugs: Bug[]; 
-  projects: Project[]; 
-  users: User[]; 
-  pagination?: {
-    current_page: number;
-    has_more: boolean;
-    next_page: number | null;
-  };
-};
-
+type Project = { id: number; name: string };
+type User = { id: number; name: string; role: 'developer' | 'client' | 'admin' };
+type Props = { bugs: Bug[]; projects: Project[]; users: User[] };
 export type BugFormData = {
-  title: string;
-  description: string;
-  priority: 'low' | 'medium' | 'high' | 'critical';
-  status: 'open' | 'in_progress' | 'resolved' | 'closed';
-  attachments: File[];
-  project_id: string;
-  assigned_to: string;
+    title: string;
+    description: string;
+    priority: 'low' | 'medium' | 'high' | 'critical';
+    status: 'open' | 'in_progress' | 'resolved' | 'closed';
+    attachments: File[];
+    project_id: string;
+    assigned_to: string;
 };
-
-type StatusOpt = 'all' | 'open' | 'in_progress' | 'resolved' | 'closed';
+type Status = 'all' | Bug['status'];
 
 export default function Bugs() {
-  const { bugs: initialBugs = [], projects = [], users = [], pagination } = usePage<PageProps>().props;
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingBug, setEditingBug] = useState<Bug | null>(null);
-  const [detailBug, setDetailBug] = useState<Bug | null>(null);
-  const [isDetailOpen, setIsDetailOpen] = useState(false);
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [status, setStatus] = useState<StatusOpt>('all');
-  const [projectId, setProjectId] = useState<string>('');
-  const [assigneeId, setAssigneeId] = useState<string>('');
-  const [search, setSearch] = useState<string>('');
-  const { start } = useTour(); // ⬅️ NEW
-
-  // Initialize infinite scroll with proper endpoint
-  const {
-    data: bugs,
-    loading: loadingMore,
-    hasMore,
-    loadMore,
-    resetData,
-  } = useInfiniteScroll({
-    initialData: initialBugs,
-    endpoint: route('client.bugs.index'),
-    threshold: 300,
-    enabled: status === 'all' && !projectId && !assigneeId && !search, // Only enable when showing all items
-    onLoad: (newBugs) => {
-      console.log('Loaded more bugs:', newBugs.length);
-    },
-  });
-
-  // Reset infinite scroll when filters change
-  useEffect(() => {
-    if (status !== 'all' || projectId || assigneeId || search) {
-      // When filters are applied, use only initial bugs
-      resetData(initialBugs);
-    }
-  }, [status, projectId, assigneeId, search, initialBugs, resetData]);
-
-  const initialFormValues: BugFormData = { title: '', description: '', priority: 'low', status: 'open', attachments: [], project_id: '', assigned_to: '' };
-  const { data, setData, post, processing, errors, reset, transform } = useForm(initialFormValues);
-  const isEditing = editingBug !== null;
-
-  const statusInfo = {
-    open: { text: 'Open', class: 'bg-blue-50 text-blue-700 ring-1 ring-blue-100' },
-    in_progress: { text: 'In Progress', class: 'bg-amber-50 text-amber-700 ring-1 ring-amber-100' },
-    resolved: { text: 'Resolved', class: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100' },
-    closed: { text: 'Closed', class: 'bg-gray-50 text-gray-700 ring-1 ring-gray-200' },
-  } as const;
-
-  const openAddModal = () => { setEditingBug(null); reset(); setIsModalOpen(true); };
-
-  const closeModal = () => { setIsModalOpen(false); setEditingBug(null); reset(); };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const onFinish = () => closeModal();
-    transform(d => ({ ...d, description: d.description || '-', priority: d.priority || 'low', status: d.status || 'open', assigned_to: d.assigned_to || '', ...(isEditing ? { _method: 'put' } : {}) }));
-    if (isEditing && editingBug) post(route('client.bugs.update', editingBug.id), { onSuccess: onFinish, forceFormData: true });
-    else post(route('client.bugs.store'), { onSuccess: onFinish, forceFormData: true });
-  };
-
-  const handleDelete = (id: number) => { if (confirm('Yakin ingin menghapus bug ini?')) router.delete(route('bugs.destroy', id), { preserveScroll: true }); };
-
-  const handleViewDetail = (bug: Bug) => { setDetailBug(bug); setIsDetailOpen(true); };
-
-  const filteredBugs = useMemo(() => {
-    return bugs.filter(b => {
-      if (status !== 'all' && b.status !== status) return false;
-      if (projectId && b.project?.id?.toString() !== projectId) return false;
-      if (assigneeId && b.assignee?.id?.toString() !== assigneeId) return false;
-      if (search) {
-        const q = search.toLowerCase();
-        const title = b.title?.toLowerCase() || '';
-        const proj = b.project?.name?.toLowerCase() || '';
-        if (!title.includes(q) && !proj.includes(q)) return false;
-      }
-      return true;
+    const { bugs: initial = [], projects = [], users = [] } = usePage<Props>().props;
+    const [modalOpen, setModalOpen] = useState(false);
+    const [detail, setDetail] = useState<Bug | null>(null);
+    const [filterOpen, setFilterOpen] = useState(false);
+    const [status, setStatus] = useState<Status>('all');
+    const [projectId, setProjectId] = useState('');
+    const [assigneeId, setAssigneeId] = useState('');
+    const [query, setQuery] = useState('');
+    const { start } = useTour();
+    const {
+        data: bugs,
+        loading,
+        hasMore,
+        loadMore,
+        resetData,
+    } = useInfiniteScroll({
+        initialData: initial,
+        endpoint: route('client.bugs.index'),
+        threshold: 300,
+        enabled: status === 'all' && !projectId && !assigneeId && !query,
     });
-  }, [bugs, status, projectId, assigneeId, search]);
-
-  const resetFilter = () => { setStatus('all'); setProjectId(''); setAssigneeId(''); setSearch(''); };
-
-  const runTour = () => {
-    start(
-      [
-        { element: '[data-tour="add-bug"]',       popover: { title: 'Tambah Laporan Bug', description: 'Buat tiket baru. Bisa unggah gambar/video & pilih prioritas.' } },
-        { element: '[data-tour="filter"]',        popover: { title: 'Filter', description: 'Saring berdasarkan status, project, assignee, atau cari judul.' } },
-        { element: '[data-tour="filter-panel"]',  popover: { title: 'Cari & Status', description: 'Ketik kata kunci atau ubah status untuk mempersempit daftar.' } },
-        { element: '[data-tour="bug-table"]',     popover: { title: 'Daftar Bug', description: 'Daftar tiket sesuai filter kamu.' } },
-        { element: '[data-tour="row-view"]',      popover: { title: 'Detail Bug', description: 'Klik “Lihat” untuk membuka detail & diskusi.' } },
-      ],
-      { cursor: false, headerOffsetPx: 64 }
+    useEffect(() => {
+        if (status !== 'all' || projectId || assigneeId || query) resetData(initial);
+    }, [status, projectId, assigneeId, query, initial, resetData]);
+    const form = useForm<BugFormData>({
+        title: '',
+        description: '',
+        priority: 'low',
+        status: 'open',
+        attachments: [],
+        project_id: '',
+        assigned_to: '',
+    });
+    const filtered = useMemo(
+        () =>
+            bugs.filter(
+                (bug) =>
+                    (status === 'all' || bug.status === status) &&
+                    (!projectId || String(bug.project?.id) === projectId) &&
+                    (!assigneeId || String(bug.assignee?.id) === assigneeId) &&
+                    (!query.trim() ||
+                        bug.title.toLowerCase().includes(query.toLowerCase()) ||
+                        (bug.project?.name ?? '').toLowerCase().includes(query.toLowerCase())),
+            ),
+        [bugs, status, projectId, assigneeId, query],
     );
-  };
+    const activeFilters = [status !== 'all', projectId, assigneeId, query].filter(Boolean).length;
+    const resetFilters = () => {
+        setStatus('all');
+        setProjectId('');
+        setAssigneeId('');
+        setQuery('');
+    };
+    const closeForm = () => {
+        setModalOpen(false);
+        form.reset();
+    };
+    const submit = (event: React.FormEvent) => {
+        event.preventDefault();
+        form.transform((data) => ({
+            ...data,
+            description: data.description || '-',
+            priority: data.priority || 'low',
+            status: data.status || 'open',
+            assigned_to: data.assigned_to || '',
+        }));
+        form.post(route('client.bugs.store'), { onSuccess: closeForm, forceFormData: true });
+    };
+    const tour = () =>
+        start(
+            [
+                { element: '[data-tour="add-bug"]', popover: { title: 'Tambah laporan', description: 'Laporkan masalah baru kepada tim.' } },
+                {
+                    element: '[data-tour="filter-panel"]',
+                    popover: { title: 'Filter laporan', description: 'Cari berdasarkan status, project, atau assignee.' },
+                },
+                {
+                    element: '[data-tour="report-feed"]',
+                    popover: { title: 'Report feed', description: 'Semua laporan tampil dalam struktur yang sama di setiap perangkat.' },
+                },
+            ],
+            { cursor: false },
+        );
+    const counts = {
+        active: filtered.filter((bug) => ['open', 'in_progress'].includes(bug.status)).length,
+        completed: filtered.filter((bug) => ['resolved', 'closed'].includes(bug.status)).length,
+    };
 
-  return (
-    <AppLayout>
-      <Head><title>Manajemen Bug</title></Head>
+    return (
+        <AppLayout>
+            <Head title="Manajemen Bug" />
+            <div className="app-page">
+                <PageHeader
+                    eyebrow="Product reports"
+                    title="Laporan bug"
+                    description="Pantau progres setiap laporan dalam satu feed yang konsisten."
+                    actions={
+                        <>
+                            <button onClick={tour} className="secondary-action">
+                                Panduan
+                            </button>
+                            <button
+                                data-tour="add-bug"
+                                onClick={() => {
+                                    form.reset();
+                                    setModalOpen(true);
+                                }}
+                                className="primary-action"
+                            >
+                                <Plus size={17} />
+                                Tambah laporan
+                            </button>
+                        </>
+                    }
+                />
 
-      <div className="p-5 md:p-8 space-y-6">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Manajemen Bug</h1>
-          </div>
-          <div className="relative">
-            <div className="flex items-center gap-2">
-              <button onClick={runTour} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-gray-50">
-                Tutorial
-              </button>
-
-              <button data-tour="filter" onClick={() => setFilterOpen(v => !v)} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-gray-50">
-                <Filter className="h-4 w-4" />
-                Filter
-                <ChevronDown className={`h-4 w-4 transition ${filterOpen ? 'rotate-180' : ''}`} />
-              </button>
-              <button data-tour="add-bug" onClick={openAddModal} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
-                <Plus className="h-4 w-4" />
-                Tambah Laporan Bug
-              </button>
-            </div>
-
-            {filterOpen && (
-              <div data-tour="filter-panel" className="absolute right-0 z-20 mt-2 w-[320px] rounded-2xl border border-gray-200 bg-white p-4 shadow-xl">
-                <div className="mb-3">
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">Cari</label>
-                  <div className="relative">
-                    <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cari judul atau project..." className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none ring-0 focus:border-indigo-300" />
-                    <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  </div>
-                </div>
-                <div className="mb-3 grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600">Status</label>
-                    <select value={status} onChange={e => setStatus(e.target.value as StatusOpt)} className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-indigo-300">
-                      <option value="all">Semua</option>
-                      <option value="open">Open</option>
-                      <option value="in_progress">In Progress</option>
-                      <option value="resolved">Resolved</option>
-                      <option value="closed">Closed</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600">Project</label>
-                    <select value={projectId} onChange={e => setProjectId(e.target.value)} className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-indigo-300">
-                      <option value="">Semua</option>
-                      {projects.map(p => (<option key={p.id} value={p.id}>{p.name}</option>))}
-                    </select>
-                  </div>
-                </div>
-                <div className="mb-4">
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">Ditugaskan</label>
-                  <select value={assigneeId} onChange={e => setAssigneeId(e.target.value)} className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-indigo-300">
-                    <option value="">Semua</option>
-                    {users.map(u => (<option key={u.id} value={u.id}>{u.name}</option>))}
-                  </select>
-                </div>
-                <div className="flex items-center justify-between">
-                  <button onClick={() => { resetFilter(); }} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-gray-50">
-                    <X className="h-4 w-4" />
-                    Reset
-                  </button>
-                  <button onClick={() => setFilterOpen(false)} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700">
-                    Terapkan
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-gray-100 bg-white shadow-sm" data-tour="bug-table">
-          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-gray-100 bg-white/80 px-5 py-4 backdrop-blur">
-            <div className="flex items-center gap-3">
-              <span className="text-sm font-medium text-slate-800">Daftar Bug</span>
-              <span className="rounded-full bg-gray-50 px-2.5 py-1 text-xs font-medium text-slate-600 ring-1 ring-gray-200">{filteredBugs.length} item</span>
-            </div>
-          </div>
-
-          <div className="max-h-[640px] overflow-auto">
-            <div className="md:hidden divide-y divide-gray-100">
-              {filteredBugs.length > 0 ? (
-                filteredBugs.map(bug => (
-                  <div key={bug.id} className="p-4 hover:bg-gray-50/70 transition">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="min-w-0">
-                        <p className="truncate text-base font-semibold text-slate-900">{bug.title}</p>
-                        <p className="mt-0.5 text-xs text-slate-500">Project: {bug.project?.name ?? 'N/A'}</p>
-                      </div>
-                      <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${statusInfo[bug.status].class}`}>{statusInfo[bug.status].text}</span>
+                <div className="mb-5 grid grid-cols-3 border border-ink/15 bg-cream/45">
+                    <div className="p-4 sm:p-5">
+                        <p className="metric-value text-3xl">{filtered.length}</p>
+                        <p className="metric-label mt-1">Ditampilkan</p>
                     </div>
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <button onClick={() => handleViewDetail(bug)} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition hover:bg-gray-50">
-                        <Eye className="h-4 w-4" />
-                        Lihat
-                      </button>
-                      <span className="ml-auto text-xs text-slate-600">{bug.assignee?.name ?? 'Belum ada'}</span>
+                    <div className="border-x border-ink/15 p-4 sm:p-5">
+                        <p className="metric-value text-3xl text-rust">{counts.active}</p>
+                        <p className="metric-label mt-1">Aktif</p>
                     </div>
-                  </div>
-                ))
-              ) : (
-                <div className="p-16 text-center">
-                  <h3 className="text-lg font-semibold text-slate-900">Tidak Ada Bug</h3>
-                  <p className="mt-1 text-sm text-slate-500">Coba ubah filter atau tambah bug baru.</p>
+                    <div className="p-4 sm:p-5">
+                        <p className="metric-value text-3xl">{counts.completed}</p>
+                        <p className="metric-label mt-1">Selesai</p>
+                    </div>
                 </div>
-              )}
-              
-              {/* Mobile infinite scroll loading indicator */}
-              {(status === 'all' && !projectId && !assigneeId && !search && filteredBugs.length > 0) && (
-                <div className="flex justify-center py-4">
-                  {loadingMore ? (
-                    <div className="flex items-center gap-2 text-sm text-gray-500">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Memuat...</span>
-                    </div>
-                  ) : hasMore ? (
-                    <button
-                      onClick={loadMore}
-                      className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                    >
-                      Muat Lebih
-                    </button>
-                  ) : (
-                    <div className="text-xs text-gray-400">
-                      Konten acak
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
 
-            <div className="hidden md:block">
-              <div className="px-5 py-4">
-                <div className="overflow-hidden rounded-xl ring-1 ring-gray-200">
-                  <table className="w-full table-fixed text-sm">
-                    <colgroup>
-                        <col className="w-[35%]" />
-                        <col className="w-[20%]" />
-                        <col className="w-[20%]" />
-                        <col className="w-[15%]" />
-                        <col className="w-[20%]" />
-                    </colgroup>
-                    <thead className="bg-gray-50 text-slate-600">
-                        <tr className="text-xs uppercase tracking-wide">
-                        <th className="px-5 py-3 text-left font-medium">Judul</th>
-                        <th className="px-5 py-3 text-left font-medium">Project</th>
-                        <th className="px-5 py-3 text-left font-medium">Ditugaskan ke</th>
-                        <th className="px-5 py-3 text-left font-medium">Status</th>
-                        <th className="px-5 py-3 text-right font-medium"></th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100">
-                        {filteredBugs.map((bug, idx) => (
-                        <tr key={bug.id} className="hover:bg-gray-50">
-                            <td className="px-5 py-4">{bug.title}</td>
-                            <td className="px-5 py-4">{bug.project?.name ?? 'N/A'}</td>
-                            <td className="px-5 py-4">
-                                {bug.assignee?.name ? (
-                                <span className="text-slate-800">{bug.assignee.name}</span>
-                                ) : (
-                                <span className="text-slate-400 italic">Belum ada</span>
-                                )}
-                            </td>
-                            <td className="px-5 py-4">
-                            <span className={`inline-flex items-center rounded-md px-2.5 py-1.5 text-xs font-medium ${statusInfo[bug.status].class}`}>
-                                {statusInfo[bug.status].text}
-                            </span>
-                            </td>
-                            <td className="px-5 py-4 text-right">
-                            <div className="inline-flex gap-2">
+                <section data-tour="filter-panel" className="surface-card mb-5 overflow-hidden">
+                    <div className="toolbar border-0">
+                        <label className="relative min-w-0 flex-1">
+                            <Search className="absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-ink/35" />
+                            <input
+                                value={query}
+                                onChange={(event) => setQuery(event.target.value)}
+                                placeholder="Cari judul atau project..."
+                                className="field-control pl-11"
+                            />
+                        </label>
+                        <div className="flex max-w-full gap-px overflow-x-auto border border-ink/10 bg-ink/10">
+                            {(
+                                [
+                                    ['all', 'Semua'],
+                                    ['open', 'Open'],
+                                    ['in_progress', 'Progress'],
+                                    ['resolved', 'Resolved'],
+                                    ['closed', 'Closed'],
+                                ] as [Status, string][]
+                            ).map(([value, label]) => (
                                 <button
-                                data-tour={idx === 0 ? 'row-view' : undefined} // ⬅️ target step agar pasti ada
-                                onClick={() => handleViewDetail(bug)}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-gray-50"
+                                    key={value}
+                                    onClick={() => setStatus(value)}
+                                    className={`min-h-10 bg-paper px-3 text-xs font-semibold whitespace-nowrap ${status === value ? 'bg-ink text-paper' : 'text-ink/55 hover:bg-cream'}`}
                                 >
-                                <Eye className="h-4 w-4" />
-                                Lihat
+                                    {label}
                                 </button>
-                            </div>
-                            </td>
-                        </tr>
-                        ))}
-                    </tbody>
-                    </table>
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          {/* Infinite scroll loading indicator */}
-          {(status === 'all' && !projectId && !assigneeId && !search) && (
-            <div className="flex justify-center py-6">
-              {loadingMore ? (
-                <div className="flex items-center gap-2 text-sm text-gray-500">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Memuat lebih banyak...</span>
-                </div>
-              ) : hasMore ? (
-                <button
-                  onClick={loadMore}
-                  className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                >
-                  Muat Lebih Banyak
-                </button>
-              ) : (
-                <div className="text-sm text-gray-400">
-                  Menampilkan konten acak...
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+                            ))}
+                        </div>
+                        <button
+                            onClick={() => setFilterOpen((value) => !value)}
+                            className={`secondary-action w-full lg:w-auto ${filterOpen || activeFilters > (status !== 'all' ? 1 : 0) ? 'border-rust bg-rust text-paper' : ''}`}
+                        >
+                            <Filter size={15} />
+                            Filter
+                            {activeFilters > 0 && (
+                                <span className="grid h-5 min-w-5 place-items-center bg-ink px-1 text-[10px] text-paper">{activeFilters}</span>
+                            )}
+                        </button>
+                    </div>
+                    {filterOpen && (
+                        <div className="grid gap-3 border-t border-ink/10 bg-cream/25 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto]">
+                            <select value={projectId} onChange={(event) => setProjectId(event.target.value)} className="field-control px-3">
+                                <option value="">Semua project</option>
+                                {projects.map((project) => (
+                                    <option key={project.id} value={project.id}>
+                                        {project.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <select value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)} className="field-control px-3">
+                                <option value="">Semua assignee</option>
+                                {users
+                                    .filter((user) => user.role === 'developer')
+                                    .map((user) => (
+                                        <option key={user.id} value={user.id}>
+                                            {user.name}
+                                        </option>
+                                    ))}
+                            </select>
+                            {activeFilters > 0 && (
+                                <button onClick={resetFilters} className="secondary-action w-full sm:col-span-2 lg:col-span-1 lg:w-auto">
+                                    <RefreshCcw size={15} />
+                                    Reset semua
+                                </button>
+                            )}
+                        </div>
+                    )}
+                </section>
 
-        <BugFormModal isOpen={isModalOpen} onClose={closeModal} onSubmit={handleSubmit} isEditing={isEditing} form={{ data, setData, errors, processing }} projects={projects} users={users} editingBug={editingBug} />
-
-        {detailBug && <BugDetail bug={detailBug} isOpen={isDetailOpen} onClose={() => setIsDetailOpen(false)} />}
-      </div>
-    </AppLayout>
-  );
+                <section data-tour="report-feed" className="surface-card overflow-hidden">
+                    <header className="section-header items-end p-5 sm:flex-row sm:p-6">
+                        <div>
+                            <p className="section-kicker">Report feed</p>
+                            <h2 className="section-heading text-xl">Semua laporan</h2>
+                        </div>
+                        <span className="border border-ink/10 bg-cream/50 px-3 py-1 text-xs font-semibold text-ink/55">{filtered.length} item</span>
+                    </header>
+                    <div className="divide-y divide-ink/5">
+                        {filtered.map((bug, index) => {
+                            const statusStyle = statusMeta[bug.status as keyof typeof statusMeta];
+                            return (
+                                <article
+                                    key={bug.id}
+                                    className="group grid gap-4 p-5 transition hover:bg-cream/25 lg:grid-cols-[minmax(0,1fr)_160px_150px_120px_auto] lg:items-center"
+                                >
+                                    <div className="flex min-w-0 items-start gap-3">
+                                        <StatusDot status={bug.status as keyof typeof statusMeta} className="mt-1.5" />
+                                        <div className="min-w-0">
+                                            <h3 className="truncate font-serif text-base font-medium group-hover:text-rust">{bug.title}</h3>
+                                            <p className="mt-1 line-clamp-1 text-xs text-ink/35">{bug.description || 'Tidak ada detail tambahan.'}</p>
+                                            <div className="mt-3 flex flex-wrap gap-2 lg:hidden">
+                                                <StatusBadge status={bug.status as keyof typeof statusMeta} compact />
+                                                <PriorityBadge priority={bug.priority as 'low' | 'medium' | 'high' | 'critical'} variant="text" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <span className="hidden min-w-0 items-center gap-2 text-xs font-bold text-ink/55 lg:flex">
+                                        <FolderKanban size={14} className="shrink-0 text-rust" />
+                                        <span className="truncate">{bug.project?.name ?? 'Tanpa project'}</span>
+                                    </span>
+                                    <span className="hidden min-w-0 items-center gap-2 text-xs font-bold text-ink/55 lg:flex">
+                                        <UserRound size={14} className="shrink-0 text-rust" />
+                                        <span className="truncate">{bug.assignee?.name ?? 'Belum ditugaskan'}</span>
+                                    </span>
+                                    <div className="hidden lg:block">
+                                        <StatusBadge status={bug.status as keyof typeof statusMeta} compact />
+                                        <div className="mt-2">
+                                            <PriorityBadge priority={bug.priority as 'low' | 'medium' | 'high' | 'critical'} variant="text" />
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-3 lg:justify-end">
+                                        <div className="flex min-w-0 gap-4 text-xs text-ink/35 lg:hidden">
+                                            <span className="truncate">{bug.project?.name ?? 'Tanpa project'}</span>
+                                            <span className="truncate">{bug.assignee?.name ?? 'Belum ditugaskan'}</span>
+                                        </div>
+                                        <button
+                                            data-tour={index === 0 ? 'row-view' : undefined}
+                                            onClick={() => setDetail(bug)}
+                                            className="secondary-action min-h-9 shrink-0 px-3"
+                                        >
+                                            <Eye size={15} />
+                                            Detail
+                                        </button>
+                                    </div>
+                                </article>
+                            );
+                        })}
+                        {!filtered.length && (
+                            <EmptyState
+                                icon={BugIcon}
+                                title="Laporan tidak ditemukan"
+                                description="Ubah filter atau buat laporan baru."
+                                variant="page"
+                            />
+                        )}
+                    </div>
+                    {status === 'all' && !projectId && !assigneeId && !query && filtered.length > 0 && (
+                        <footer className="flex justify-center border-t border-ink/10 bg-cream/25 p-4">
+                            {loading ? (
+                                <span className="flex items-center gap-2 text-xs font-bold text-ink/35">
+                                    <Loader2 size={15} className="animate-spin" />
+                                    Memuat laporan...
+                                </span>
+                            ) : hasMore ? (
+                                <button onClick={loadMore} className="secondary-action">
+                                    <Plus size={15} />
+                                    Muat lebih banyak
+                                </button>
+                            ) : (
+                                <span className="flex items-center gap-2 text-xs font-semibold text-rust">
+                                    <CheckCircle2 size={15} />
+                                    Semua laporan telah dimuat
+                                </span>
+                            )}
+                        </footer>
+                    )}
+                </section>
+            </div>
+            <BugFormModal
+                isOpen={modalOpen}
+                onClose={closeForm}
+                onSubmit={submit}
+                isEditing={false}
+                form={{ data: form.data, setData: form.setData, errors: form.errors, processing: form.processing }}
+                projects={projects}
+                users={users}
+                editingBug={null}
+            />
+            {detail && <BugDetail bug={detail} isOpen onClose={() => setDetail(null)} />}
+        </AppLayout>
+    );
 }

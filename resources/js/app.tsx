@@ -1,19 +1,23 @@
-import '../css/app.css';
+import { initializeTheme } from '@/hooks/use-appearance';
+import { palette } from '@/lib/palette';
 import { createInertiaApp } from '@inertiajs/react';
+import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
+import '../css/app.css';
 import { TourProvider } from './tour/TourProvider';
 
-// tangkap Pages/ dan pages/
-const pages = import.meta.glob(['./pages/**/*.tsx','./Pages/**/*.tsx'], { eager: true });
+const pages = import.meta.glob(['./pages/**/*.tsx', './Pages/**/*.tsx']);
+
+initializeTheme();
 
 createInertiaApp({
-  resolve: (name) => pages[`./pages/${name}.tsx`] ?? pages[`./Pages/${name}.tsx`],
-  setup({ el, App, props }) {
-    createRoot(el).render(
-      <TourProvider>
-        <App {...props} />
-      </TourProvider>
-    );
-  },
-  progress: { color: '#4B5563' },
+    resolve: (name) => resolvePageComponent(`./pages/${name}.tsx`, pages),
+    setup({ el, App, props }) {
+        createRoot(el).render(
+            <TourProvider>
+                <App {...props} />
+            </TourProvider>,
+        );
+    },
+    progress: { color: palette.rust },
 });

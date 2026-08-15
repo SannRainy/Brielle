@@ -1,227 +1,212 @@
-import React, { useMemo, useState } from 'react';
+import EmptyState from '@/components/EmptyState';
+import { PriorityBadge, priorityMeta, StatusDot } from '@/components/IssueBadge';
+import PageHeader from '@/components/PageHeader';
 import AppLayout from '@/layouts/app-layout';
+import { useTour } from '@/tour/TourProvider';
 import { Head, usePage } from '@inertiajs/react';
 import axios from 'axios';
-import { PlayCircle, Search, Filter, RefreshCcw } from 'lucide-react';
-import { useTour } from '@/tour/TourProvider';
+import { Filter, GripVertical, Inbox, PlayCircle, RefreshCcw, Search } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
+type Status = 'open' | 'in_progress' | 'resolved';
 type Bug = {
-  id: number | string;
-  title: string;
-  status: 'open'|'in_progress'|'resolved';
-  priority: 'low'|'medium'|'high'|'critical';
-  project?: { id:number; name:string };
+    id: number | string;
+    title: string;
+    status: Status | 'closed';
+    priority: 'low' | 'medium' | 'high' | 'critical';
+    project?: { id: number; name: string };
 };
-
-type PageProps = { bugs: Bug[] };
-
-const COLUMNS: {key: Bug['status']; title: string; color: string}[] = [
-  { key: 'open', title: 'Open', color: 'text-sky-600 bg-sky-50 ring-sky-200' },
-  { key: 'in_progress', title: 'In Progress', color: 'text-amber-600 bg-amber-50 ring-amber-200' },
-  { key: 'resolved', title: 'Resolved', color: 'text-emerald-600 bg-emerald-50 ring-emerald-200' },
+const columns: { key: Status; title: string }[] = [
+    { key: 'open', title: 'Open' },
+    { key: 'in_progress', title: 'In progress' },
+    { key: 'resolved', title: 'Resolved' },
 ];
 
-const PRIORITY_BADGE: Record<Bug['priority'], string> = {
-  low:'bg-blue-50 text-blue-700 ring-1 ring-blue-100',
-  medium:'bg-yellow-50 text-yellow-700 ring-1 ring-yellow-100',
-  high:'bg-orange-50 text-orange-700 ring-1 ring-orange-100',
-  critical:'bg-red-50 text-red-700 ring-1 ring-red-100',
-};
-
 export default function DevBoard() {
-  const { bugs: initial } = usePage<PageProps>().props;
-  const [items, setItems] = useState(initial);
-  const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [overCol, setOverCol] = useState<Bug['status'] | null>(null);
-  const [q, setQ] = useState('');
-  const [prio, setPrio] = useState<'' | Bug['priority']>('');
-  const { start } = useTour();
-
-  const filtered = useMemo(() => {
-    const search = q.trim().toLowerCase();
-    return items.filter(b => {
-      if (prio && b.priority !== prio) return false;
-      if (!search) return true;
-      return (b.title?.toLowerCase().includes(search) || (b.project?.name ?? '').toLowerCase().includes(search));
-    });
-  }, [items, q, prio]);
-
-  const lanes = useMemo(() => {
-    const map: Record<Bug['status'], Bug[]> = { open:[], in_progress:[], resolved:[] };
-    filtered.forEach(b => map[b.status].push(b));
-    return map;
-  }, [filtered]);
-
-  const onDragStart = (ev: React.DragEvent, bugId: string|number) => {
-    ev.dataTransfer.setData('text/plain', String(bugId));
-    ev.dataTransfer.effectAllowed = 'move';
-    setDraggingId(String(bugId));
-  };
-  const onDragEnd = () => {
-    setDraggingId(null);
-    setOverCol(null);
-  };
-  const onDragOver = (ev: React.DragEvent, col: Bug['status']) => {
-    ev.preventDefault();
-    setOverCol(col);
-  };
-  const onDrop = async (ev: React.DragEvent, status: Bug['status']) => {
-    ev.preventDefault();
-    const id = ev.dataTransfer.getData('text/plain');
-    setOverCol(null);
-    if (!id) return;
-    const idx = items.findIndex(b => String(b.id) === id);
-    if (idx < 0 || items[idx].status === status) return;
-    const prev = items[idx];
-    setItems(list => {
-      const next = [...list];
-      next[idx] = { ...prev, status };
-      return next;
-    });
-    try {
-      await axios.post(`/developer/bugs/${id}/move`, { status });
-    } catch {
-      setItems(list => {
-        const next = [...list];
-        const i = next.findIndex(b => String(b.id) === id);
-        if (i >= 0) next[i] = { ...next[i], status: prev.status };
-        return next;
-      });
-      alert('Gagal memindahkan bug.');
-    } finally {
-      setDraggingId(null);
-    }
-  };
-
-  const resetFilter = () => { setQ(''); setPrio(''); };
-  const runTour = () => {
-    start(
-      [
-        { element: '#board-toolbar', popover: { title: 'Filter & Pencarian', description: 'Gunakan pencarian judul/proyek dan filter prioritas untuk fokus pada item yang relevan.', }, },
-        { element: '#board-columns', popover: { title: 'Kolom Status', description: 'Tarik kartu dari satu kolom ke kolom lain untuk mengubah status bug secara cepat (drag & drop).', }, },
-        { element: '#board-card-sample', popover: { title: 'Kartu Bug', description: 'Setiap kartu menunjukkan judul, prioritas, dan proyek. Pegang kartu untuk memindahkan.', }, },
-      ],
-      { cursor: false }
+    const { bugs: initial } = usePage<{ bugs: Bug[] }>().props;
+    const [items, setItems] = useState(initial);
+    const [dragging, setDragging] = useState<string | null>(null);
+    const [over, setOver] = useState<Status | null>(null);
+    const [q, setQ] = useState('');
+    const [priority, setPriority] = useState<'' | Bug['priority']>('');
+    const { start } = useTour();
+    const filtered = useMemo(
+        () =>
+            items.filter(
+                (bug) =>
+                    bug.status !== 'closed' &&
+                    (!priority || bug.priority === priority) &&
+                    (!q.trim() ||
+                        bug.title.toLowerCase().includes(q.toLowerCase()) ||
+                        (bug.project?.name ?? '').toLowerCase().includes(q.toLowerCase())),
+            ),
+        [items, q, priority],
     );
-  };
-
-  return (
-    <AppLayout>
-      <Head title="Board" />
-      <div className="p-6">
-        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold text-gray-400">Kanban Board</h1>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={runTour}
-              className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-gray-50"
-            >
-              <PlayCircle className="h-4 w-4" />
-              Tutorial
-            </button>
-          </div>
-        </header>
-        <div id="board-toolbar" className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari judul atau proyek…" className="w-72 rounded-xl border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-indigo-300" />
-            </div>
-            <div className="relative">
-              <Filter className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <select value={prio} onChange={(e) => setPrio(e.target.value as any)} className="w-48 appearance-none rounded-xl border border-gray-200 bg-white py-2 pl-9 pr-8 text-sm outline-none focus:border-indigo-300">
-                <option value="">Semua Prioritas</option>
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="critical">Critical</option>
-              </select>
-            </div>
-            {(q || prio) && (
-              <button
-                onClick={resetFilter}
-                className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm transition hover:bg-gray-50"
-              >
-                <RefreshCcw className="h-3.5 w-3.5" />
-                Reset
-              </button>
-            )}
-          </div>
-          <div className="flex items-center gap-2 text-sm text-slate-600">
-            {COLUMNS.map(c => (
-              <span key={c.key} className={`inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${c.color}`}>
-                {c.title}: <b className="text-slate-900">{lanes[c.key].length}</b>
-              </span>
-            ))}
-          </div>
-        </div>
-        <div id="board-columns" className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {COLUMNS.map(col => {
-            const isOver = overCol === col.key;
-            return (
-              <div
-                key={col.key}
-                onDragOver={(e) => onDragOver(e, col.key)}
-                onDrop={(e) => onDrop(e, col.key)}
-                className={[
-                  'relative rounded-2xl border bg-white p-3 transition',
-                  isOver ? 'border-indigo-400 ring-2 ring-indigo-200' : 'border-gray-200',
-                  'flex flex-col h-[72vh]',
-                ].join(' ')}
-              >
-                <div className="mb-3 flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-slate-700">{col.title}</h3>
-                  <span className="text-xs text-slate-500">{lanes[col.key].length}</span>
-                </div>
-                <div
-                  className={`pointer-events-none absolute inset-0 rounded-2xl transition-opacity ${
-                    isOver ? 'opacity-100' : 'opacity-0'
-                  }`}
-                  style={{
-                    boxShadow: isOver ? 'inset 0 0 0 2px rgba(99,102,241,0.35), inset 0 0 0 6px rgba(99,102,241,0.08)' : undefined,
-                  }}
+    const lanes = useMemo(() => {
+        const map: Record<Status, Bug[]> = { open: [], in_progress: [], resolved: [] };
+        filtered.forEach((bug) => {
+            if (bug.status in map) map[bug.status as Status].push(bug);
+        });
+        return map;
+    }, [filtered]);
+    const move = async (id: string | number, status: Status) => {
+        const previous = items.find((bug) => String(bug.id) === String(id));
+        if (!previous || previous.status === status) return;
+        setItems((list) => list.map((bug) => (String(bug.id) === String(id) ? { ...bug, status } : bug)));
+        try {
+            await axios.post(`/developer/bugs/${id}/move`, { status });
+        } catch {
+            setItems((list) => list.map((bug) => (String(bug.id) === String(id) ? previous : bug)));
+            alert('Gagal memindahkan bug.');
+        }
+    };
+    const drop = (event: React.DragEvent, status: Status) => {
+        event.preventDefault();
+        const id = event.dataTransfer.getData('text/plain');
+        setOver(null);
+        if (id) void move(id, status);
+    };
+    const tour = () =>
+        start(
+            [
+                { element: '#board-toolbar', popover: { title: 'Filter board', description: 'Cari tiket dan fokus berdasarkan prioritas.' } },
+                {
+                    element: '#board-columns',
+                    popover: { title: 'Workflow', description: 'Drag kartu di desktop atau gunakan pilihan status di mobile.' },
+                },
+            ],
+            { cursor: false },
+        );
+    return (
+        <AppLayout>
+            <Head title="Board" />
+            <div className="app-page">
+                <PageHeader
+                    eyebrow="Visual workflow"
+                    title="Kanban board"
+                    description="Atur alur kerja tim dari antrean hingga selesai."
+                    actions={
+                        <button onClick={tour} className="secondary-action">
+                            <PlayCircle size={17} />
+                            Panduan
+                        </button>
+                    }
                 />
-                <div className="space-y-3 flex-1 overflow-y-auto pr-2">
-                  {lanes[col.key].map((b, idx) => (
-                    <div
-                      id={idx === 0 && col.key === COLUMNS[0].key ? 'board-card-sample' : undefined}
-                      key={b.id}
-                      draggable
-                      onDragStart={(e)=>onDragStart(e, b.id)}
-                      onDragEnd={onDragEnd}
-                      className={[
-                        'rounded-xl border bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md',
-                        draggingId === String(b.id) ? 'opacity-60 border-indigo-200' : 'border-gray-200',
-                        'cursor-grab active:cursor-grabbing',
-                      ].join(' ')}
-                    >
-                      <div className="mb-2 text-sm font-semibold leading-6 text-slate-900">
-                        {b.title}
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className={`text-[11px] px-2 py-0.5 rounded ${PRIORITY_BADGE[b.priority]}`}>
-                          {b.priority}
-                        </span>
-                        <span className="text-[11px] text-slate-500">{b.project?.name ?? '-'}</span>
-                      </div>
+                <section id="board-toolbar" className="toolbar mb-5 lg:justify-between">
+                    <div className="grid w-full gap-3 sm:grid-cols-[minmax(0,1fr)_220px_auto] lg:max-w-3xl">
+                        <label className="relative">
+                            <Search className="absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-ink/35" />
+                            <input
+                                value={q}
+                                onChange={(e) => setQ(e.target.value)}
+                                placeholder="Cari judul atau project..."
+                                className="field-control pl-11"
+                            />
+                        </label>
+                        <label className="relative">
+                            <Filter className="absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-ink/35" />
+                            <select
+                                value={priority}
+                                onChange={(e) => setPriority(e.target.value as typeof priority)}
+                                className="field-control appearance-none pl-11"
+                            >
+                                <option value="">Semua prioritas</option>
+                                {Object.entries(priorityMeta).map(([item, meta]) => (
+                                    <option key={item} value={item}>
+                                        {meta.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        {(q || priority) && (
+                            <button
+                                onClick={() => {
+                                    setQ('');
+                                    setPriority('');
+                                }}
+                                className="secondary-action w-full sm:w-auto"
+                            >
+                                <RefreshCcw size={15} />
+                                Reset
+                            </button>
+                        )}
                     </div>
-                  ))}
-                  {!lanes[col.key].length && (
-                    <div
-                      className={[
-                        'rounded-lg border border-dashed p-4 text-center text-xs text-slate-500 transition',
-                        isOver ? 'border-indigo-300 bg-indigo-50/40 text-indigo-600' : 'border-gray-200',
-                      ].join(' ')}
-                    >
-                      {isOver ? 'Lepas untuk memindahkan ke sini' : 'Drop item di sini'}
+                    <div className="flex flex-wrap gap-2">
+                        {columns.map((column) => (
+                            <span key={column.key} className="border border-ink/10 bg-cream/50 px-3 py-1.5 text-xs font-semibold">
+                                {column.title} {lanes[column.key].length}
+                            </span>
+                        ))}
                     </div>
-                  )}
+                </section>
+                <div id="board-columns" className="grid gap-4 lg:grid-cols-3">
+                    {columns.map((column) => (
+                        <section
+                            key={column.key}
+                            onDragOver={(e) => {
+                                e.preventDefault();
+                                setOver(column.key);
+                            }}
+                            onDragLeave={() => setOver(null)}
+                            onDrop={(e) => drop(e, column.key)}
+                            className={`flex min-h-96 flex-col border p-3 transition lg:h-[calc(100vh-270px)] ${over === column.key ? 'border-rust bg-rust/5' : 'border-ink/15 bg-cream/30'}`}
+                        >
+                            <header className="flex items-center justify-between p-2 pb-4">
+                                <div className="flex items-center gap-2">
+                                    <StatusDot status={column.key} />
+                                    <h2 className="font-serif text-lg font-medium">{column.title}</h2>
+                                </div>
+                                <span className="grid h-7 min-w-7 place-items-center bg-cream font-serif text-sm">{lanes[column.key].length}</span>
+                            </header>
+                            <div className="flex-1 space-y-3 overflow-y-auto">
+                                {lanes[column.key].map((bug, index) => (
+                                    <article
+                                        id={index === 0 && column.key === 'open' ? 'board-card-sample' : undefined}
+                                        key={bug.id}
+                                        draggable
+                                        onDragStart={(e) => {
+                                            e.dataTransfer.setData('text/plain', String(bug.id));
+                                            setDragging(String(bug.id));
+                                        }}
+                                        onDragEnd={() => {
+                                            setDragging(null);
+                                            setOver(null);
+                                        }}
+                                        className={`border border-ink/10 bg-paper p-4 transition hover:border-ink/25 ${dragging === String(bug.id) ? 'opacity-50' : ''}`}
+                                    >
+                                        <div className="flex items-start gap-2">
+                                            <GripVertical size={17} className="mt-0.5 hidden shrink-0 cursor-grab text-ink/35 lg:block" />
+                                            <div className="min-w-0 flex-1">
+                                                <h3 className="font-serif text-base leading-5 font-medium">{bug.title}</h3>
+                                                <p className="mt-2 truncate text-xs text-ink/35">{bug.project?.name ?? 'Tanpa project'}</p>
+                                            </div>
+                                        </div>
+                                        <div className="mt-4 flex items-center justify-between gap-2">
+                                            <PriorityBadge priority={bug.priority} />
+                                            <select
+                                                value={bug.status}
+                                                onChange={(e) => void move(bug.id, e.target.value as Status)}
+                                                className="max-w-32 border border-ink/15 bg-panel px-2 py-1 text-[10px] font-semibold outline-none lg:hidden"
+                                            >
+                                                {columns.map((option) => (
+                                                    <option key={option.key} value={option.key}>
+                                                        {option.title}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    </article>
+                                ))}
+                                {!lanes[column.key].length && (
+                                    <div className="overflow-hidden border border-dashed border-ink/15">
+                                        <EmptyState icon={Inbox} title="Tidak ada tiket" variant="compact" />
+                                    </div>
+                                )}
+                            </div>
+                        </section>
+                    ))}
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </AppLayout>
-  );
+            </div>
+        </AppLayout>
+    );
 }

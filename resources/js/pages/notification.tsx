@@ -1,28 +1,11 @@
-import AppLayout from '@/layouts/app-layout';
-import { Head, router } from '@inertiajs/react';
-import { useState } from 'react';
-import { Bell, CheckCircle, Mail, Archive, Clock } from 'react-feather';
-import axios from 'axios';
 import NotificationModal from '@/components/NotificationModal';
+import PageHeader from '@/components/PageHeader';
+import AppLayout from '@/layouts/app-layout';
+import { Head } from '@inertiajs/react';
+import axios from 'axios';
+import { Archive, Bell, CheckCircle2, Clock3, Mail } from 'lucide-react';
+import { useState } from 'react';
 
-// Function to format time in a user-friendly way
-const formatTimeAgo = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-    
-    if (diffInSeconds < 60) return `${diffInSeconds} detik yang lalu`;
-    if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)} menit yang lalu`;
-    if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)} jam yang lalu`;
-    if (diffInSeconds < 604800) return `${Math.floor(diffInSeconds / 86400)} hari yang lalu`;
-    
-    return new Date(dateString).toLocaleString('id-ID', {
-        dateStyle: 'long',
-        timeStyle: 'short',
-    });
-};
-
-// --- Interface (tidak berubah) ---
 interface Notification {
     id: number;
     user_id: number;
@@ -32,171 +15,128 @@ interface Notification {
     created_at: string;
     updated_at: string;
 }
-
 interface Props {
     notifications: Notification[];
-    auth: {
-        user: {
-            id: number;
-            name: string;
-            role: 'client' | 'developer' | 'admin';
-        };
-    }
+    auth: { user: { id: number; name: string; role: 'client' | 'developer' | 'admin' } };
 }
+const timeAgo = (value: string) => {
+    const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
+    if (seconds < 60) return `${seconds} detik lalu`;
+    if (seconds < 3600) return `${Math.floor(seconds / 60)} menit lalu`;
+    if (seconds < 86400) return `${Math.floor(seconds / 3600)} jam lalu`;
+    if (seconds < 604800) return `${Math.floor(seconds / 86400)} hari lalu`;
+    return new Date(value).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+};
 
-// --- Komponen ---
-export default function Notifications({ notifications, auth }: Props) {
+export default function Notifications({ notifications }: Props) {
     const [filter, setFilter] = useState<'unread' | 'read'>('unread');
-    const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [notificationsList, setNotificationsList] = useState<Notification[]>(notifications);
-    const [loadingNotificationId, setLoadingNotificationId] = useState<number | null>(null);
-    const role = auth.user.role;
-
-    const roleTitle = role === 'admin' ? 'Admin'
-                     : role === 'developer' ? 'Developer'
-                     : 'Client';
-
-    const unreadCount = notificationsList.filter(n => !n.is_read).length;
-    const readCount = notificationsList.filter(n => n.is_read).length;
-
-    const filteredNotifications = notificationsList.filter(notif => {
-        if (filter === 'unread') return !notif.is_read;
-        if (filter === 'read') return notif.is_read;
-        return true;
-    }).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-
-    const SidebarFilterButton = ({ type, text, count, icon }: { type: 'unread' | 'read', text: string, count: number, icon: React.ReactNode }) => (
-        <button
-            onClick={() => setFilter(type)}
-            className={`flex w-full items-center space-x-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors ${
-                filter === type
-                    ? 'bg-blue-100 text-blue-700'
-                    : 'text-gray-600 hover:bg-gray-100'
-            }`}
-        >
-            {icon}
-            <span className="flex-grow">{text}</span>
-            <span className={`rounded-full px-2 text-xs font-semibold ${
-                 filter === type ? 'bg-blue-200 text-blue-800' : 'bg-gray-200 text-gray-700'
-            }`}>
-                {count}
-            </span>
-        </button>
-    );
-
+    const [selected, setSelected] = useState<Notification | null>(null);
+    const [items, setItems] = useState(notifications);
+    const [loading, setLoading] = useState<number | null>(null);
+    const unread = items.filter((item) => !item.is_read).length;
+    const read = items.length - unread;
+    const visible = items
+        .filter((item) => (filter === 'unread' ? !item.is_read : item.is_read))
+        .sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
+    const open = async (notification: Notification) => {
+        setSelected(notification);
+        if (!notification.is_read) {
+            setLoading(notification.id);
+            try {
+                await axios.post(`/notification/${notification.id}/mark-as-read`);
+                setItems((list) => list.map((item) => (item.id === notification.id ? { ...item, is_read: true } : item)));
+                window.dispatchEvent(new CustomEvent('notifications:read'));
+            } finally {
+                setLoading(null);
+            }
+        }
+    };
     return (
         <AppLayout>
-            <Head title={`Notifikasi ${unreadCount > 0 ? `(${unreadCount})` : ''}`} />
-
-            <div className="p-8">
-                {/* Header tetap sama seperti permintaan */}
-                <h1 className="text-2xl font-semibold text-gray-400 mb-6">Notifikasi {roleTitle}</h1>
-
-                <div className="flex flex-col space-y-8 md:flex-row md:space-x-10 md:space-y-0">
-                    {/* --- Sidebar untuk Filter --- */}
-                    <aside className="w-full md:w-64">
-                        <nav className="space-y-2">
-                           <SidebarFilterButton type="unread" text="Belum Dibaca" count={unreadCount} icon={<Mail size={18} />} />
-                           <SidebarFilterButton type="read" text="Telah Dibaca" count={readCount} icon={<Archive size={18} />} />
-                        </nav>
+            <Head title={`Notifikasi${unread ? ` (${unread})` : ''}`} />
+            <div className="app-page">
+                <PageHeader eyebrow="Inbox" title="Notifikasi" description="Ikuti perubahan status, assignment, dan aktivitas penting workspace." />
+                <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
+                    <aside className="h-fit border border-ink/15 bg-cream/35 p-3">
+                        <p className="px-3 py-2 text-[10px] font-semibold tracking-[0.12em] text-rust uppercase">Kotak masuk</p>
+                        {(
+                            [
+                                ['unread', 'Belum dibaca', unread, Mail],
+                                ['read', 'Sudah dibaca', read, Archive],
+                            ] as const
+                        ).map(([type, label, count, Icon]) => (
+                            <button
+                                key={type}
+                                onClick={() => setFilter(type)}
+                                className={`mt-1 flex w-full items-center gap-3 border-l-2 px-3 py-3 text-sm font-semibold transition ${filter === type ? 'border-rust bg-paper text-ink' : 'border-transparent text-ink/55 hover:bg-paper/60'}`}
+                            >
+                                <Icon size={17} />
+                                <span className="flex-1 text-left">{label}</span>
+                                <span
+                                    className={`grid h-6 min-w-6 place-items-center px-1 font-serif text-sm ${filter === type ? 'bg-rust text-paper' : 'bg-paper'}`}
+                                >
+                                    {count}
+                                </span>
+                            </button>
+                        ))}
                     </aside>
-
-                    {/* --- Konten Notifikasi --- */}
-                    <main className="flex-1">
-                        {filteredNotifications.length > 0 ? (
-                            <div className="overflow-hidden rounded-lg border border-gray-200">
-                                <ul className="divide-y divide-gray-200">
-                                    {filteredNotifications.map((notif) => {
-                                        const handleNotificationClick = async () => {
-                                            // Tampilkan modal dengan detail notifikasi
-                                            setSelectedNotification(notif);
-                                            setIsModalOpen(true);
-                                            
-                                            // Tandai sebagai telah dibaca jika belum dibaca
-                                            if (!notif.is_read) {
-                                                try {
-                                                    setLoadingNotificationId(notif.id);
-                                                    await axios.post(`/notification/${notif.id}/mark-as-read`);
-                                                    // Perbarui notifikasi di UI tanpa reload halaman
-                                                    const updatedNotifications = notificationsList.map(item => {
-                                                        if (item.id === notif.id) {
-                                                            return { ...item, is_read: true };
-                                                        }
-                                                        return item;
-                                                    });
-                                                    setNotificationsList(updatedNotifications);
-                                                } catch (error) {
-                                                    console.error('Error marking notification as read:', error);
-                                                } finally {
-                                                    setLoadingNotificationId(null);
-                                                }
-                                            }
-                                        };
-                                        
-                                        return (
-                                        <li
-                                            key={notif.id}
-                                            onClick={handleNotificationClick}
-                                            className={`flex items-start space-x-4 p-5 transition-colors duration-200 notification-item ${
-                                                notif.is_read ? 'bg-gray-50' : 'bg-white hover:bg-gray-50 cursor-pointer'
-                                            }`}
+                    <section className="surface-card overflow-hidden">
+                        {visible.length ? (
+                            <div className="divide-y divide-ink/5">
+                                {visible.map((notification) => (
+                                    <button
+                                        key={notification.id}
+                                        onClick={() => void open(notification)}
+                                        className="notification-item flex w-full items-start gap-4 p-5 text-left transition hover:bg-cream/25 sm:p-6"
+                                    >
+                                        <span
+                                            className={`grid h-11 w-11 shrink-0 place-items-center border ${notification.is_read ? 'border-ink/10 bg-cream text-ink/35' : 'border-ink/15 bg-skywash text-ink'}`}
                                         >
-                                            <div className={`mt-1 flex-shrink-0 ${notif.is_read ? 'text-gray-400' : 'text-blue-500'}`}>
-                                                {loadingNotificationId === notif.id ? (
-                                                    <div className="animate-spin h-5 w-5 border-2 border-blue-500 border-t-transparent rounded-full"></div>
-                                                ) : (
-                                                    notif.is_read ? <CheckCircle size={20} /> : <Bell size={20} />
-                                                )}
-                                            </div>
-                                            <div className="flex-grow">
-                                                <div className="flex items-center justify-between">
-                                                    <h3 className={`text-md font-semibold ${notif.is_read ? 'text-gray-600' : 'text-gray-900'}`}>{notif.title}</h3>
-                                                    {!notif.is_read && (
-                                                        <div className="h-2.5 w-2.5 flex-shrink-0 rounded-full bg-blue-500" title="Belum dibaca"></div>
-                                                    )}
-                                                </div>
-                                                <p className="mt-1 text-sm text-gray-600">{notif.message}</p>
-                                                <div className="mt-2 flex items-center text-xs text-gray-400">
-                                                    <Clock size={12} className="mr-1" />
-                                                    {formatTimeAgo(notif.created_at)}
-                                                </div>
-                                            </div>
-                                        </li>
-                                    )})}
-                                </ul>
-                            </div>
-                        ) : filter === 'unread' && unreadCount === 0 ? (
-                            <div className="flex h-full min-h-[300px] flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 p-12 text-center">
-                                <CheckCircle size={48} className="text-green-500" />
-                                <h3 className="mt-4 text-lg font-medium text-gray-800">Semua notifikasi telah dibaca!</h3>
-                                <p className="mt-1 text-sm text-gray-500">
-                                    Anda tidak memiliki notifikasi yang belum dibaca saat ini.
-                                </p>
+                                            {loading === notification.id ? (
+                                                <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                                            ) : notification.is_read ? (
+                                                <CheckCircle2 size={19} />
+                                            ) : (
+                                                <Bell size={19} />
+                                            )}
+                                        </span>
+                                        <span className="min-w-0 flex-1">
+                                            <span className="flex items-start justify-between gap-3">
+                                                <span className="block font-serif text-lg font-medium text-ink">{notification.title}</span>
+                                                {!notification.is_read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-rust" />}
+                                            </span>
+                                            <span className="mt-2 line-clamp-2 block text-sm leading-6 text-ink/55">{notification.message}</span>
+                                            <span className="mt-3 flex items-center gap-1.5 text-xs font-bold text-ink/35">
+                                                <Clock3 size={13} />
+                                                {timeAgo(notification.created_at)}
+                                            </span>
+                                        </span>
+                                    </button>
+                                ))}
                             </div>
                         ) : (
-                            <div className="flex h-full min-h-[300px] flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 p-12 text-center">
-                                <Bell size={48} className="text-gray-300" />
-                                <h3 className="mt-4 text-lg font-medium text-gray-800">Tidak Ada Notifikasi</h3>
-                                <p className="mt-1 text-sm text-gray-500">
-                                    Tidak ada notifikasi yang telah dibaca.
-                                </p>
+                            <div className="grid min-h-96 place-items-center p-8 text-center">
+                                <div>
+                                    <span className="mx-auto grid h-16 w-16 place-items-center border border-ink/10 bg-cream">
+                                        <CheckCircle2 className="text-rust" size={27} />
+                                    </span>
+                                    <h3 className="mt-5 font-serif text-xl">{filter === 'unread' ? 'Semua sudah dibaca' : 'Belum ada riwayat'}</h3>
+                                    <p className="mt-2 text-sm text-ink/35">
+                                        {filter === 'unread' ? 'Tidak ada notifikasi baru saat ini.' : 'Notifikasi yang dibaca akan muncul di sini.'}
+                                    </p>
+                                </div>
                             </div>
                         )}
-                    </main>
+                    </section>
                 </div>
             </div>
-            {/* Modal untuk menampilkan detail notifikasi */}
-            {selectedNotification && (
+            {selected && (
                 <NotificationModal
-                    isOpen={isModalOpen}
-                    onClose={() => {
-                        setIsModalOpen(false);
-                        // Tidak perlu reload halaman karena status sudah diperbarui di UI
-                    }}
-                    title={selectedNotification.title}
-                    message={selectedNotification.message}
-                    createdAt={selectedNotification.created_at}
+                    isOpen
+                    onClose={() => setSelected(null)}
+                    title={selected.title}
+                    message={selected.message}
+                    createdAt={selected.created_at}
                 />
             )}
         </AppLayout>

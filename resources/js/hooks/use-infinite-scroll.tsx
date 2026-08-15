@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { router } from '@inertiajs/react';
 
 interface UseInfiniteScrollOptions {
     initialData: any[];
@@ -36,7 +35,7 @@ export function useInfiniteScroll({
         setLoading(true);
         try {
             const url = new URL(endpoint, window.location.origin);
-            
+
             if (loadedAllInitial) {
                 // Load random data after all initial data is loaded
                 url.searchParams.set('load_random', 'true');
@@ -50,7 +49,7 @@ export function useInfiniteScroll({
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
                     'Content-Type': 'application/json',
-                    'Accept': 'application/json',
+                    Accept: 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
                 },
             });
@@ -63,8 +62,8 @@ export function useInfiniteScroll({
             const newBugs = result.bugs || [];
 
             if (newBugs.length > 0) {
-                setData(prevData => {
-                    const existingIds = new Set(prevData.map(item => item.id));
+                setData((prevData) => {
+                    const existingIds = new Set(prevData.map((item) => item.id));
                     const uniqueNewBugs = newBugs.filter((bug: any) => !existingIds.has(bug.id));
                     return [...prevData, ...uniqueNewBugs];
                 });
@@ -82,7 +81,6 @@ export function useInfiniteScroll({
                 setHasMore(result.has_more);
             }
             // For random loading, always has more
-            
         } catch (error) {
             console.error('Error loading more data:', error);
         } finally {
@@ -112,11 +110,11 @@ export function useInfiniteScroll({
 
         const throttle = (func: Function, limit: number) => {
             let inThrottle: boolean;
-            return function(this: any, ...args: any[]) {
+            return function (this: any, ...args: any[]) {
                 if (!inThrottle) {
                     func.apply(this, args);
                     inThrottle = true;
-                    setTimeout(() => inThrottle = false, limit);
+                    setTimeout(() => (inThrottle = false), limit);
                 }
             };
         };

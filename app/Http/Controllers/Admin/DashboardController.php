@@ -16,7 +16,7 @@ class DashboardController extends Controller
 {
     public function index(): Response
     {
-        $stats = Cache::remember('admin_dashboard_stats', 600, function () {
+        $stats = Cache::remember('admin_dashboard_stats_v2', 600, function () {
             $userCount = User::count();
             $bugCount = Bug::count();
             $projectCount = Project::count();
@@ -25,6 +25,7 @@ class DashboardController extends Controller
                 'open' => Bug::where('status', 'open')->count(),
                 'in_progress' => Bug::where('status', 'in_progress')->count(),
                 'resolved' => Bug::where('status', 'resolved')->count(),
+                'closed' => Bug::where('status', 'closed')->count(),
             ];
 
             $bugPriorityStats = [

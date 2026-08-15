@@ -1,264 +1,261 @@
-import AppLayout from '@/layouts/app-layout';
-import { Head, Link } from '@inertiajs/react';
-import { ArrowUpRight, Bug, FolderKanban, Eye } from 'lucide-react';
-import React, { ReactNode, useEffect, useState, Suspense } from 'react';
-import { Bug as BugType } from '@/types/bug';
-import { Button } from '@/components/ui/button';
 import BugDetail from '@/components/BugDetail';
-import { User } from '@/types/index';
+import DashboardCharts from '@/components/client/DashboardCharts';
+import EmptyState from '@/components/EmptyState';
+import { StatusBadge, StatusDot, statusMeta } from '@/components/IssueBadge';
+import PageHeader from '@/components/PageHeader';
+import AppLayout from '@/layouts/app-layout';
 import { useTour } from '@/tour/TourProvider';
-
-const DashboardCharts = React.lazy(() => import('@/components/client/DashboardCharts'));
+import { User } from '@/types';
+import { Bug as BugType } from '@/types/bug';
+import { Head, Link } from '@inertiajs/react';
+import { ArrowUpRight, Bug, CheckCircle2, Clock3, Eye, FolderKanban, Plus, Radar } from 'lucide-react';
+import { ReactNode, useEffect, useState } from 'react';
 
 interface RecentBug {
     id: number;
     title: string;
     project: string;
-    status: 'open' | 'in_progress' | 'resolved';
-    full_bug: BugType;
+    status: 'open' | 'in_progress' | 'resolved' | 'closed';
+    full_bug?: BugType | null;
 }
-
-interface DashboardProps {
+interface Props {
     auth: { user: User };
-    stats: {
-        bugReported: number;
-        bugFixed: number;
-        activeProjects: number;
-    };
-    recentBugs: RecentBug[];
-    devLogs: Array<{
-        id: number;
-        title: string;
-        description: string;
-        icon: string;
-    }>;
-    bugStatusStats: {
-        open: number;
-        in_progress: number;
-        resolved: number;
-        closed: number;
-    };
-    bugTrends: {
-        labels: string[];
-        data: number[];
-    };
+    stats?: { bugReported?: number; bugFixed?: number; activeProjects?: number };
+    recentBugs?: RecentBug[];
+    devLogs?: { id: number; title: string; description: string; icon: string }[];
+    bugStatusStats?: { open?: number; in_progress?: number; resolved?: number; closed?: number };
+    bugTrends?: { labels?: string[]; data?: number[] };
 }
 
-type StatCardProps = {
+function Metric({
+    icon,
+    label,
+    value,
+    note,
+    href,
+    accent,
+}: {
     icon: ReactNode;
-    title: string;
-    value: string | number;
-    iconBgColor: string;
+    label: string;
+    value: number;
+    note: string;
     href: string;
-    loading?: boolean;
-};
+    accent: string;
+}) {
+    return (
+        <Link href={href} className="group surface-card flex min-h-32 items-center gap-4 p-5 transition hover:bg-panel">
+            <span className={`grid h-12 w-12 shrink-0 place-items-center ${accent}`}>{icon}</span>
+            <span className="min-w-0 flex-1">
+                <span className="metric-value block">{value}</span>
+                <span className="metric-label mt-1 block">{label}</span>
+                <span className="mt-0.5 block truncate text-[11px] text-ink/35">{note}</span>
+            </span>
+            <ArrowUpRight size={17} className="text-ink/35 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+        </Link>
+    );
+}
 
-const StatCard = ({ icon, title, value, iconBgColor, href, loading }: StatCardProps) => (
-    <Link href={href} className="group flex flex-col justify-between rounded-2xl border border-gray-100 bg-white p-6 transition-all hover:-translate-y-1 hover:shadow-xl">
-        <div className="flex justify-between">
-            <div className={`rounded-full p-3 ${iconBgColor} mb-5 flex h-12 w-12 items-center justify-center text-white`}>{icon}</div>
-            <ArrowUpRight size={24} className="mt-1 text-gray-400 transition-colors group-hover:text-gray-800" />
-        </div>
-        <div>
-            <p className="mb-1 text-base font-medium text-gray-500">{title}</p>
-            {loading ? <div className="h-8 w-3/4 animate-pulse rounded bg-gray-200"></div> : <p className="text-3xl font-bold text-gray-900">{value}</p>}
-        </div>
-    </Link>
-);
-
-export default function Dashboard({ auth, stats, recentBugs = [], devLogs = [], bugStatusStats, bugTrends }: DashboardProps) {
-    const [isDetailOpen, setIsDetailOpen] = useState(false);
-    const [selectedBug, setSelectedBug] = useState<BugType | null>(null);
-
-    const { start } = useTour(); // ⬅️ NEW
-
-    const runTour = () => {
+export default function Dashboard({ auth, stats = {}, recentBugs = [], devLogs = [], bugStatusStats = {}, bugTrends = {} }: Props) {
+    const [selected, setSelected] = useState<BugType | null>(null);
+    const { start } = useTour();
+    const total = stats.bugReported ?? 0;
+    const fixed = stats.bugFixed ?? 0;
+    const active = (bugStatusStats.open ?? 0) + (bugStatusStats.in_progress ?? 0);
+    const rate = total ? Math.min(100, Math.round((fixed / total) * 100)) : 0;
+    const statuses = [
+        { key: 'open', label: 'Open', value: bugStatusStats.open ?? 0, color: 'var(--color-info)' },
+        { key: 'in_progress', label: 'In progress', value: bugStatusStats.in_progress ?? 0, color: 'var(--color-rust)' },
+        { key: 'resolved', label: 'Resolved', value: bugStatusStats.resolved ?? 0, color: 'var(--color-success)' },
+        { key: 'closed', label: 'Closed', value: bugStatusStats.closed ?? 0, color: 'var(--color-muted)' },
+    ];
+    const trendData = (bugTrends.labels ?? []).map((label, index) => ({ name: label, count: bugTrends.data?.[index] ?? 0 }));
+    const tour = () => {
         const key = `tour:client-dashboard:${auth?.user?.id ?? 'anon'}`;
         start(
             [
-                { element: '[data-tour="stat-open"]',     popover: { title: 'Bug Dilaporkan', description: 'Jumlah tiket yang masih Open.' } },
-                { element: '[data-tour="stat-resolved"]', popover: { title: 'Bug Diperbaiki', description: 'Tiket berstatus Resolved pada periode berjalan.' } },
-                { element: '[data-tour="stat-projects"]', popover: { title: 'Jumlah Project', description: 'Total project yang kamu pantau.' } },
-                { element: '[data-tour="recent-list"]',   popover: { title: 'Recent Bug Reports', description: 'Daftar tiket terbaru. Klik ikon “Lihat” untuk detail & diskusi.' } },
-                { element: '[data-tour="view-all"]',      popover: { title: 'Semua Bug', description: 'Buka halaman manajemen bug lengkap.' } },
-                { element: '[data-tour="dev-log"]',       popover: { title: 'Development Log', description: 'Catatan aktivitas pengembangan terbaru.' } },
+                { element: '[data-tour="health"]', popover: { title: 'Product health', description: 'Progress penyelesaian seluruh laporan.' } },
+                { element: '[data-tour="recent-list"]', popover: { title: 'Laporan terbaru', description: 'Buka detail laporan terbaru.' } },
+                { element: '[data-tour="dev-log"]', popover: { title: 'Aktivitas', description: 'Update terakhir dari tim pengembang.' } },
             ],
-            { cursor: false, headerOffsetPx: 64, onDone: () => localStorage.setItem(key, 'done') }
+            { cursor: false, onDone: () => localStorage.setItem(key, 'done') },
         );
     };
-
     useEffect(() => {
         const key = `tour:client-dashboard:${auth?.user?.id ?? 'anon'}`;
-        if (!localStorage.getItem(key)) runTour();
+        if (!localStorage.getItem(key)) tour();
     }, []);
-
-    const handleViewBug = (bug: BugType) => {
-        setSelectedBug(bug);
-        setIsDetailOpen(true);
-    };
-
-    const getStatusColor = (status: string) => {
-        switch (status) {
-            case 'open':
-                return { bg: 'bg-red-50', text: 'text-red-700', ring: 'ring-red-100' };
-            case 'in_progress':
-                return { bg: 'bg-amber-50', text: 'text-amber-700', ring: 'ring-amber-100' };
-            case 'resolved':
-                return { bg: 'bg-emerald-50', text: 'text-emerald-700', ring: 'ring-emerald-100' };
-            default:
-                return { bg: 'bg-gray-50', text: 'text-gray-700', ring: 'ring-gray-100' };
-        }
-    };
-
-    const getStatusText = (status: string) => {
-        switch (status) {
-            case 'open':
-                return 'Open';
-            case 'in_progress':
-                return 'In Progress';
-            case 'resolved':
-                return 'Resolved';
-            default:
-                return status;
-        }
-    };
-
-    const statusData = [
-        { name: 'Open', value: bugStatusStats?.open ?? 0 },
-        { name: 'In Progress', value: bugStatusStats?.in_progress ?? 0 },
-        { name: 'Resolved', value: bugStatusStats?.resolved ?? 0 },
-        { name: 'Closed', value: bugStatusStats?.closed ?? 0 },
-    ];
-    const STATUS_COLORS = ['#EF4444', '#F59E0B', '#10B981', '#6B7280'];
-    const STATUS_COLORS_GRADIENT = statusData.map((_, i) => `url(#statusGradient${i})`);
-
-    const trendData = (bugTrends?.labels || []).map((label, index) => ({
-        name: label,
-        count: bugTrends?.data[index] ?? 0
-    }));
 
     return (
         <AppLayout>
-            <Head>
-                <title>Client Dashboard</title>
-            </Head>
-            <div className="p-5 md:p-7">
-                <header className="mb-10 flex flex-wrap items-center justify-between gap-6">
-                    <div>
-                        <h2 className="text-2xl font-semibold text-gray-400">Client Dashboard</h2>
-                    </div>
-                    <button
-                        onClick={runTour}
-                        className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-gray-50"
-                    >
-                        Tutorial
-                    </button>
-                </header>
-
-                <div className="mb-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                    <div data-tour="stat-open">
-                        <StatCard title="Bug Dilaporkan" value={stats?.bugReported || 0} icon={<Bug size={22} />} iconBgColor="bg-red-500" href={route('client.bugs.index')} loading={!stats} />
-                    </div>
-                    <div data-tour="stat-resolved">
-                        <StatCard title="Bug Diperbaiki" value={stats?.bugFixed || 0} icon={<Bug size={22} />} iconBgColor="bg-green-500" href={route('client.bugs.index', { status: 'resolved' })} loading={!stats} />
-                    </div>
-                    <div data-tour="stat-projects">
-                        <StatCard title="Jumlah Project" value={stats?.activeProjects || 0} icon={<FolderKanban size={22} />} iconBgColor="bg-blue-500" href={route('client.project')} loading={!stats} />
-                    </div>
-                </div>
-
-                {/* CHARTS SECTION */}
-                <Suspense fallback={<div className="p-10 text-center text-gray-500">Loading charts...</div>}>
-                    <DashboardCharts
-                        statusData={statusData}
-                        trendData={trendData}
-                        STATUS_COLORS={STATUS_COLORS}
-                        STATUS_COLORS_GRADIENT={STATUS_COLORS_GRADIENT}
-                    />
-                </Suspense>
-
-                <div className="grid grid-cols-1 gap-7 lg:grid-cols-2">
-                    <div className="rounded-2xl border border-gray-100 bg-white p-0 shadow-sm" data-tour="recent-list">
-                        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-100 bg-white/80 p-6 backdrop-blur">
-                            <h4 className="text-xl font-semibold text-gray-900">Laporan Bug Terbaru</h4>
-                            <Link
-                                data-tour="view-all"
-                                href={route('client.bugs.index')}
-                                className="rounded-lg bg-gray-50 px-3 py-2 text-sm font-medium text-gray-700 ring-1 ring-inset ring-gray-200 transition hover:bg-gray-100"
-                            >
-                                View All
+            <Head title="Client Dashboard" />
+            <div className="app-page">
+                <PageHeader
+                    eyebrow="Product pulse"
+                    title={`Halo, ${auth?.user?.name?.split(' ')[0] ?? 'Client'}`}
+                    description="Pantau laporan dan progres produk tanpa kehilangan konteks."
+                    actions={
+                        <>
+                            <button onClick={tour} className="secondary-action">
+                                Panduan
+                            </button>
+                            <Link href={route('client.bugs.index')} className="primary-action">
+                                <Plus size={17} />
+                                Kelola laporan
                             </Link>
+                        </>
+                    }
+                />
+                <section data-tour="health" className="feature-surface mb-5 grid lg:grid-cols-[1fr_360px]">
+                    <div className="p-6 sm:p-7">
+                        <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.18em] text-rust uppercase">
+                            <Radar size={14} />
+                            Product health
                         </div>
-                        {recentBugs.length === 0 ? (
-                            <div className="p-10 text-center text-gray-500">
-                                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100">
-                                    <FolderKanban className="h-6 w-6 text-gray-400" />
+                        <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+                            <div>
+                                <p className="font-serif text-5xl font-normal tracking-[-0.04em] sm:text-6xl">
+                                    {rate}
+                                    <span className="text-2xl">%</span>
+                                </p>
+                                <p className="mt-2 text-sm font-semibold text-paper/55">resolution progress</p>
+                            </div>
+                            <div className="flex gap-6">
+                                <div>
+                                    <p className="font-serif text-3xl font-normal">{active}</p>
+                                    <p className="text-xs text-paper/55">laporan aktif</p>
                                 </div>
-                                <h3 className="text-sm font-medium">Tidak ada laporan bug</h3>
-                                <p className="mt-1 text-sm">Belum ada bug yang dilaporkan</p>
+                                <div>
+                                    <p className="font-serif text-3xl font-normal">{fixed}</p>
+                                    <p className="text-xs text-paper/55">dituntaskan</p>
+                                </div>
                             </div>
-                        ) : (
-                            <div className="max-h-[420px] overflow-y-auto px-1">
-                                <ul className="divide-y divide-gray-100">
-                                    {recentBugs.map((bug) => {
-                                        const s = getStatusColor(bug.status);
-                                        return (
-                                            <li key={bug.id} className="group flex items-center justify-between gap-4 p-5 transition-colors hover:bg-gray-50/60">
-                                                <div className="flex min-w-0 items-start gap-3">
-                                                    <div className="mt-1 h-2.5 w-2.5 flex-shrink-0 rounded-full bg-gray-300 group-hover:bg-gray-400"></div>
-                                                    <div className="min-w-0">
-                                                        <p className="truncate text-sm font-semibold text-gray-900">{bug.title}</p>
-                                                        <p className="mt-0.5 truncate text-xs text-gray-500">Project: {bug.project}</p>
-                                                    </div>
-                                                </div>
-                                                <div className="flex flex-shrink-0 items-center gap-3">
-                                                    <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium ${s.bg} ${s.text} ring-1 ${s.ring}`}>{getStatusText(bug.status)}</span>
-                                                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleViewBug(bug.full_bug)}>
-                                                        <Eye className="h-4 w-4" />
-                                                    </Button>
-                                                </div>
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                            </div>
-                        )}
+                        </div>
+                        <div className="mt-6 h-1 overflow-hidden bg-paper/10">
+                            <div className="h-full bg-rust" style={{ width: `${rate}%` }} />
+                        </div>
                     </div>
+                    <div className="grid grid-cols-2 gap-px bg-paper/10 sm:grid-cols-4 lg:grid-cols-2">
+                        {statuses.map((item) => (
+                            <div key={item.key} className="bg-paper/5 p-4">
+                                <div className="flex items-center gap-2">
+                                    <i className="h-2 w-2 rounded-full" style={{ background: item.color }} />
+                                    <span className="text-[10px] font-semibold tracking-[0.1em] text-paper/55 uppercase">{item.label}</span>
+                                </div>
+                                <p className="mt-2 font-serif text-3xl font-normal">{item.value}</p>
+                            </div>
+                        ))}
+                    </div>
+                </section>
 
-                    <div className="rounded-2xl border border-gray-100 bg-white p-0 shadow-sm" data-tour="dev-log">
-                        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-100 bg-white/80 p-6 backdrop-blur">
-                            <h4 className="text-xl font-semibold text-gray-900">Log Pengembangan</h4>
-                        </div>
-                        {devLogs.length === 0 ? (
-                            <div className="p-10 text-center text-gray-500">
-                                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100">
-                                    <span className="text-lg">📝</span>
-                                </div>
-                                <h3 className="text-sm font-medium">Tidak ada log pengembangan</h3>
-                                <p className="mt-1 text-sm">Aktifitas pengembangan akan muncul disini</p>
-                            </div>
-                        ) : (
-                            <div className="max-h-[420px] overflow-y-auto px-1">
-                                <div className="p-5">
-                                    <ol className="relative ml-3 border-l border-gray-200">
-                                        {devLogs.map((log) => (
-                                            <li key={log.id} className="mb-6 ml-6">
-                                                
-                                                <div className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm transition-all hover:shadow-md">
-                                                    <p className="text-sm font-semibold text-gray-900">{log.title}</p>
-                                                    <p className="mt-1 text-sm text-gray-600">{log.description}</p>
-                                                </div>
-                                            </li>
-                                        ))}
-                                    </ol>
-                                </div>
-                            </div>
-                        )}
-                    </div>
+                <div className="mb-5 grid gap-5 sm:grid-cols-3">
+                    <Metric
+                        icon={<Bug size={20} />}
+                        label="Total laporan"
+                        value={total}
+                        note={`${active} masih aktif`}
+                        href={route('client.bugs.index')}
+                        accent="bg-cream text-rust"
+                    />
+                    <Metric
+                        icon={<CheckCircle2 size={20} />}
+                        label="Dituntaskan"
+                        value={fixed}
+                        note={`${rate}% completion`}
+                        href={route('client.bugs.index', { status: 'resolved' })}
+                        accent="bg-rust/10 text-rust"
+                    />
+                    <Metric
+                        icon={<FolderKanban size={20} />}
+                        label="Project"
+                        value={stats.activeProjects ?? 0}
+                        note="Workspace dipantau"
+                        href={route('client.project')}
+                        accent="bg-skywash text-ink"
+                    />
                 </div>
-            </div>
 
-            {selectedBug && <BugDetail bug={selectedBug} isOpen={isDetailOpen} onClose={() => setIsDetailOpen(false)} />}
+                <div className="mb-5 grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
+                    <DashboardCharts trendData={trendData} />
+                    <section className="surface-card overflow-hidden" data-tour="recent-list">
+                        <header className="section-header items-end p-5 sm:flex-row sm:p-6">
+                            <div>
+                                <p className="section-kicker">Latest reports</p>
+                                <h3 className="section-heading text-xl">Laporan terbaru</h3>
+                            </div>
+                            <Link href={route('client.bugs.index')} className="text-xs font-semibold text-rust">
+                                Lihat semua
+                            </Link>
+                        </header>
+                        {recentBugs.length ? (
+                            <div className="max-h-[308px] divide-y divide-ink/5 overflow-y-auto">
+                                {recentBugs.slice(0, 6).map((bug) => {
+                                    const meta = statusMeta[bug.status] ?? statusMeta.open;
+                                    return (
+                                        <div key={bug.id} className="flex items-center gap-3 p-4 hover:bg-cream/25">
+                                            <StatusDot status={bug.status} />
+                                            <div className="min-w-0 flex-1">
+                                                <p className="truncate font-serif text-base font-medium">{bug.title}</p>
+                                                <p className="mt-1 truncate text-[11px] text-ink/35">{bug.project}</p>
+                                            </div>
+                                            <span className="hidden sm:block">
+                                                <StatusBadge status={bug.status} compact />
+                                            </span>
+                                            <button
+                                                disabled={!bug.full_bug}
+                                                onClick={() => bug.full_bug && setSelected(bug.full_bug)}
+                                                className="grid h-9 w-9 shrink-0 place-items-center border border-ink/10 bg-panel hover:bg-rust hover:text-white disabled:opacity-30"
+                                            >
+                                                <Eye size={15} />
+                                            </button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        ) : (
+                            <EmptyState
+                                icon={Bug}
+                                title="Belum ada laporan"
+                                description="Laporan terbaru akan muncul di bagian ini."
+                                variant="chart"
+                            />
+                        )}
+                    </section>
+                </div>
+
+                <section className="surface-card overflow-hidden" data-tour="dev-log">
+                    <header className="section-header p-5 sm:p-6">
+                        <div>
+                            <p className="section-kicker">Development activity</p>
+                            <h3 className="section-heading text-xl">Update tim terbaru</h3>
+                        </div>
+                    </header>
+                    {devLogs.length ? (
+                        <div className="grid gap-px bg-ink/5 md:grid-cols-2 xl:grid-cols-3">
+                            {devLogs.slice(0, 6).map((log) => (
+                                <article key={log.id} className="bg-panel p-5">
+                                    <div className="flex items-start gap-3">
+                                        <span className="grid h-9 w-9 shrink-0 place-items-center bg-cream">
+                                            <Clock3 size={16} />
+                                        </span>
+                                        <div>
+                                            <p className="font-serif text-base font-medium">{log.title}</p>
+                                            <p className="mt-2 text-xs leading-5 text-ink/35">{log.description}</p>
+                                        </div>
+                                    </div>
+                                </article>
+                            ))}
+                        </div>
+                    ) : (
+                        <EmptyState
+                            icon={Clock3}
+                            title="Belum ada update pengembangan"
+                            description="Aktivitas tim akan muncul di bagian ini."
+                            variant="section"
+                        />
+                    )}
+                </section>
+            </div>
+            {selected && <BugDetail bug={selected} isOpen onClose={() => setSelected(null)} />}
         </AppLayout>
     );
 }

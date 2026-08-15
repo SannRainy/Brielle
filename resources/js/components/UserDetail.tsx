@@ -1,57 +1,63 @@
-import React from 'react';
+import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
+import { Mail, MapPin, Phone, ShieldCheck, X } from 'lucide-react';
 
-interface UserDetailProps {
-    user: {
-        id: number;
-        name: string;
-        email: string;
-        phone: string;
-        asal: string;
-        role: string;
-    };
+interface Props {
+    user: { id: number; name: string; email: string; phone: string; asal: string; role: string };
     onClose: () => void;
 }
-
-const UserDetail: React.FC<UserDetailProps> = ({ user, onClose }) => {
+export default function UserDetail({ user, onClose }: Props) {
     return (
-        <div className="fixed inset-0 bg-black/50 bg-opacity-30 flex items-center justify-center z-50">
-            <div className="bg-white rounded-lg shadow-lg w-full max-w-md p-6 relative">
-                <button onClick={onClose} className="absolute top-2 right-2 text-gray-500 hover:text-red-500">
-                    ✕
-                </button>
-
-                <h3 className="text-lg font-semibold mb-4">Detail Pengguna</h3>
-
-                <div className="space-y-2">
-                    <p><strong>Nama:</strong> {user.name}</p>
-                    <p><strong>Email:</strong> {user.email}</p>
-                    <p><strong>Nomor HP:</strong> {user.phone || '-'}</p>
-                    <p><strong>Asal:</strong> {user.asal || '-'}</p>
-                    <p><strong>Role:</strong> {user.role}</p>
-
-                    {user.role === 'developer' && (
-                        <div className="bg-blue-50 border border-blue-200 p-3 rounded">
-                            <p className="font-medium">👨‍💻 Developer Details</p>
-                            <ul className="list-disc list-inside text-sm text-gray-600">
-                                <li>Bisa melihat dan menangani bug</li>
-                                <li>Memiliki akses fitur teknis</li>
-                            </ul>
+        <Dialog open onClose={onClose} className="relative z-50">
+            <div className="fixed inset-0 bg-ink/65" />
+            <div className="fixed inset-0 overflow-y-auto p-3 sm:p-6">
+                <div className="flex min-h-full items-center justify-center">
+                    <DialogPanel className="w-full max-w-lg overflow-hidden border border-ink/15 bg-paper text-ink">
+                        <div className="border-b border-ink/10 bg-cream p-5 sm:p-6">
+                            <div className="flex items-start justify-between">
+                                <span className="grid h-14 w-14 place-items-center bg-paper font-serif text-2xl text-ink">
+                                    {user.name.charAt(0).toUpperCase()}
+                                </span>
+                                <button
+                                    onClick={onClose}
+                                    className="grid h-9 w-9 cursor-pointer place-items-center border border-ink/15 text-ink/55 hover:border-ink hover:text-ink"
+                                >
+                                    <X size={18} />
+                                </button>
+                            </div>
+                            <p className="section-kicker mt-5">User profile</p>
+                            <DialogTitle className="section-heading">{user.name}</DialogTitle>
+                            <span className="mt-3 inline-flex border border-ink/15 bg-paper px-2.5 py-1 text-[10px] font-semibold tracking-wide uppercase">
+                                {user.role}
+                            </span>
                         </div>
-                    )}
-
-                    {user.role === 'client' && (
-                        <div className="bg-green-50 border border-green-200 p-3 rounded">
-                            <p className="font-medium">👤 Client Details</p>
-                            <ul className="list-disc list-inside text-sm text-gray-600">
-                                <li>Bisa melaporkan bug</li>
-                                <li>Hanya melihat progres proyek</li>
-                            </ul>
+                        <div className="p-5 sm:p-6">
+                            {[
+                                [Mail, 'Email', user.email],
+                                [Phone, 'Nomor HP', user.phone || '-'],
+                                [MapPin, 'Asal', user.asal || '-'],
+                            ].map(([Icon, label, value]) => {
+                                const ItemIcon = Icon as typeof Mail;
+                                return (
+                                    <div key={String(label)} className="flex items-center gap-4 border-b border-ink/10 px-5 py-4 last:border-b-0">
+                                        <ItemIcon size={18} className="text-rust" />
+                                        <div>
+                                            <p className="text-[10px] font-semibold tracking-[0.14em] text-rust uppercase">{String(label)}</p>
+                                            <p className="mt-1 text-sm font-medium text-ink/75">{String(value)}</p>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                            <div className="mt-4 flex items-start gap-3 border border-rust/20 bg-rust/5 p-4">
+                                <ShieldCheck size={19} className="shrink-0" />
+                                <p className="text-sm leading-6 font-medium text-ink/55">
+                                    Akun ini memiliki akses sebagai <strong className="capitalize">{user.role}</strong> sesuai ruang kerja yang
+                                    ditentukan.
+                                </p>
+                            </div>
                         </div>
-                    )}
+                    </DialogPanel>
                 </div>
             </div>
-        </div>
+        </Dialog>
     );
-};
-
-export default UserDetail;
+}

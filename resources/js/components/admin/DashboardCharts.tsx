@@ -1,171 +1,111 @@
-import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer, PieLabelRenderProps, LineChart, Line, XAxis, YAxis, CartesianGrid } from 'recharts';
+import { palette } from '@/lib/palette';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
-type DashboardChartsProps = {
-    statusData: { name: string; value: number }[];
-    priorityData: { name: string; value: number }[];
+type Item = { name: string; value: number };
+type Props = {
+    statusData: Item[];
+    priorityData: Item[];
     trendData: { name: string; count: number }[];
     STATUS_COLORS: string[];
-    STATUS_COLORS_GRADIENT: string[];
     PRIORITY_COLORS: string[];
-    PRIORITY_COLORS_GRADIENT: string[];
 };
 
-export default function DashboardCharts({
-    statusData,
-    priorityData,
-    trendData,
-    STATUS_COLORS,
-    STATUS_COLORS_GRADIENT,
-    PRIORITY_COLORS,
-    PRIORITY_COLORS_GRADIENT
-}: DashboardChartsProps) {
-
-    const renderLabel = ({
-        cx,
-        cy,
-        midAngle,
-        innerRadius,
-        outerRadius,
-        percent,
-    }: PieLabelRenderProps) => {
-        if ((percent ?? 0) === 0) return null;
-
-        const RAD = Math.PI / 180;
-        const cxNum = Number(cx ?? 0);
-        const cyNum = Number(cy ?? 0);
-        const inner = Number(innerRadius ?? 0);
-        const outer = Number(outerRadius ?? 0);
-
-        const r = inner + (outer - inner) * 0.6;
-        const x = cxNum + r * Math.cos(-midAngle * RAD);
-        const y = cyNum + r * Math.sin(-midAngle * RAD);
-
-        return (
-            <text
-                x={x}
-                y={y}
-                textAnchor="middle"
-                dominantBaseline="central"
-                className="text-sm font-semibold text-gray-50 drop-shadow-sm"
-            >
-                {`${((percent ?? 0) * 100).toFixed(0)}%`}
-            </text>
-        );
-    };
-
+function Breakdown({ title, eyebrow, data, colors, tour }: { title: string; eyebrow: string; data: Item[]; colors: string[]; tour: string }) {
+    const total = data.reduce((sum, item) => sum + item.value, 0);
     return (
-        <>
-            <div className="px-4 md:px-6 py-6 grid grid-cols-1 lg:grid-cols-2 gap-8">
-                {/* STATUS CHART */}
-                <div className="flex flex-col" data-tour="chart-status">
-                    <h4 className="mb-2 text-center text-lg font-medium text-gray-600">Status</h4>
-                    <div className="h-[340px]">
+        <section data-tour={tour} className="surface-card p-5 sm:p-6">
+            <div className="section-header mb-5">
+                <div>
+                    <p className="section-kicker">{eyebrow}</p>
+                    <h3 className="section-heading text-xl">{title}</h3>
+                </div>
+                <span className="text-xs font-medium text-ink/45">{total} total</span>
+            </div>
+            {total ? (
+                <div className="space-y-4">
+                    {data.map((item, index) => {
+                        const percent = Math.round((item.value / total) * 100);
+                        return (
+                            <div key={item.name}>
+                                <div className="mb-2 flex items-center justify-between gap-3">
+                                    <span className="flex min-w-0 items-center gap-2 text-xs font-medium text-ink/65">
+                                        <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: colors[index] }} />
+                                        {item.name}
+                                    </span>
+                                    <span className="text-xs font-semibold">
+                                        {item.value} <small className="font-medium text-ink/40">{percent}%</small>
+                                    </span>
+                                </div>
+                                <div className="h-1.5 overflow-hidden rounded-full bg-cream">
+                                    <div className="h-full rounded-full" style={{ width: `${percent}%`, background: colors[index] }} />
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            ) : (
+                <div className="grid min-h-36 place-items-center border border-dashed border-ink/15 bg-cream/30 font-serif text-lg text-ink/40">
+                    Belum ada data
+                </div>
+            )}
+        </section>
+    );
+}
+
+export default function DashboardCharts({ statusData, priorityData, trendData, STATUS_COLORS, PRIORITY_COLORS }: Props) {
+    const hasTrend = trendData.some((item) => item.count > 0);
+    return (
+        <div className="grid gap-4 xl:grid-cols-[1.25fr_0.75fr]">
+            <section className="surface-card p-5 sm:p-6">
+                <div className="section-header mb-5">
+                    <div>
+                        <p className="section-kicker">Last 7 days</p>
+                        <h3 className="section-heading text-xl">Tren laporan masuk</h3>
+                    </div>
+                    <span className="border border-ink/10 bg-cream px-3 py-1 text-xs font-medium text-ink/55">
+                        {trendData.reduce((sum, item) => sum + item.count, 0)} laporan
+                    </span>
+                </div>
+                {hasTrend ? (
+                    <div className="h-[260px]">
                         <ResponsiveContainer width="100%" height="100%">
-                            <PieChart>
-                                <defs>
-                                    {statusData.map((_, i) => (
-                                        <linearGradient key={i} id={`statusGradient${i}`} x1="0" y1="0" x2="1" y2="1">
-                                            <stop offset="0%" stopColor={STATUS_COLORS[i]} stopOpacity={0.8} />
-                                            <stop offset="100%" stopColor={STATUS_COLORS[i]} stopOpacity={0.4} />
-                                        </linearGradient>
-                                    ))}
-                                </defs>
-                                <Legend layout="horizontal" verticalAlign="top" align="center" wrapperStyle={{ paddingBottom: 8 }} />
-                                <Pie
-                                    data={statusData}
-                                    cx="50%"
-                                    cy="56%"
-                                    innerRadius={60}
-                                    outerRadius={110}
-                                    labelLine={false}
-                                    label={renderLabel}
-                                    dataKey="value"
-                                    isAnimationActive={true}
-                                    animationDuration={800}
-                                >
-                                    {statusData.map((_, i) => (
-                                        <Cell key={i} fill={STATUS_COLORS_GRADIENT[i % STATUS_COLORS_GRADIENT.length]} />
-                                    ))}
-                                </Pie>
-                                <Tooltip contentStyle={{ fontSize: '14px', borderRadius: '8px', boxShadow: '0 2px 10px rgba(0,0,0,0.15)' }} formatter={(v: number, n: string) => [`${v} bug`, n]} />
-                            </PieChart>
+                            <LineChart data={trendData} margin={{ top: 10, right: 8, left: -28, bottom: 0 }}>
+                                <CartesianGrid strokeDasharray="4 4" vertical={false} stroke={palette.line} />
+                                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: palette.muted }} dy={10} />
+                                <YAxis axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 10, fill: palette.muted }} />
+                                <Tooltip
+                                    contentStyle={{
+                                        borderRadius: 0,
+                                        border: `1px solid ${palette.line}`,
+                                        boxShadow: 'none',
+                                        background: palette.paper,
+                                    }}
+                                    formatter={(value: number) => [`${value} laporan`, 'Bug']}
+                                />
+                                <Line
+                                    type="monotone"
+                                    dataKey="count"
+                                    stroke={palette.rust}
+                                    strokeWidth={3}
+                                    dot={{ r: 3, fill: palette.paper, strokeWidth: 2, stroke: palette.rust }}
+                                    activeDot={{ r: 5 }}
+                                />
+                            </LineChart>
                         </ResponsiveContainer>
                     </div>
-                </div>
-
-                {/* PRIORITY CHART */}
-                <div className="flex flex-col" data-tour="chart-priority">
-                    <h4 className="mb-2 text-center text-lg font-medium text-gray-600">Prioritas</h4>
-                    <div className="h-[340px]">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <PieChart>
-                                <defs>
-                                    {priorityData.map((_, i) => (
-                                        <linearGradient key={i} id={`priorityGradient${i}`} x1="0" y1="0" x2="1" y2="1">
-                                            <stop offset="0%" stopColor={PRIORITY_COLORS[i]} stopOpacity={0.8} />
-                                            <stop offset="100%" stopColor={PRIORITY_COLORS[i]} stopOpacity={0.4} />
-                                        </linearGradient>
-                                    ))}
-                                </defs>
-                                <Legend layout="horizontal" verticalAlign="top" align="center" wrapperStyle={{ paddingBottom: 8 }} />
-                                <Pie
-                                    data={priorityData}
-                                    cx="50%"
-                                    cy="56%"
-                                    innerRadius={60}
-                                    outerRadius={110}
-                                    labelLine={false}
-                                    label={renderLabel}
-                                    dataKey="value"
-                                    isAnimationActive={true}
-                                    animationDuration={800}
-                                >
-                                    {priorityData.map((_, i) => (
-                                        <Cell key={i} fill={PRIORITY_COLORS_GRADIENT[i % PRIORITY_COLORS_GRADIENT.length]} />
-                                    ))}
-                                </Pie>
-                                <Tooltip contentStyle={{ fontSize: '14px', borderRadius: '8px', boxShadow: '0 2px 10px rgba(0,0,0,0.15)' }} formatter={(v: number, n: string) => [`${v} bug`, n]} />
-                            </PieChart>
-                        </ResponsiveContainer>
+                ) : (
+                    <div className="grid h-[260px] place-items-center border border-dashed border-ink/15 bg-cream/30 text-center">
+                        <div>
+                            <p className="font-serif text-xl text-ink/55">Belum ada laporan minggu ini</p>
+                            <p className="mt-1 text-xs text-ink/35">Grafik akan terisi saat laporan baru masuk.</p>
+                        </div>
                     </div>
-                </div>
+                )}
+            </section>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
+                <Breakdown title="Status laporan" eyebrow="Workflow" data={statusData} colors={STATUS_COLORS} tour="chart-status" />
+                <Breakdown title="Tingkat prioritas" eyebrow="Severity" data={priorityData} colors={PRIORITY_COLORS} tour="chart-priority" />
             </div>
-
-            {/* TREND CHART */}
-            <div className="px-4 md:px-6 pb-6">
-                <h4 className="mb-4 text-center text-lg font-medium text-gray-600">Tren Laporan Bug (7 Hari Terakhir)</h4>
-                <div className="h-[300px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={trendData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-                            <XAxis
-                                dataKey="name"
-                                axisLine={false}
-                                tickLine={false}
-                                tick={{ fill: '#6B7280', fontSize: 12 }}
-                                dy={10}
-                            />
-                            <YAxis
-                                axisLine={false}
-                                tickLine={false}
-                                tick={{ fill: '#6B7280', fontSize: 12 }}
-                            />
-                            <Tooltip
-                                contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
-                                cursor={{ stroke: '#E5E7EB', strokeWidth: 2 }}
-                            />
-                            <Line
-                                type="monotone"
-                                dataKey="count"
-                                stroke="#3B82F6"
-                                strokeWidth={3}
-                                dot={{ r: 4, fill: '#3B82F6', strokeWidth: 2, stroke: '#fff' }}
-                                activeDot={{ r: 6, fill: '#2563EB' }}
-                            />
-                        </LineChart>
-                    </ResponsiveContainer>
-                </div>
-            </div>
-        </>
+        </div>
     );
 }

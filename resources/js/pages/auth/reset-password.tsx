@@ -1,82 +1,59 @@
-import React, { FormEvent } from 'react';
-import { Head, Link, useForm } from '@inertiajs/react';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
 import PasswordInput from '@/components/PasswordInput';
+import { Label } from '@/components/ui/label';
+import AuthShell from '@/layouts/auth-shell';
+import { Head, useForm } from '@inertiajs/react';
+import { KeyRound } from 'lucide-react';
+import { FormEvent } from 'react';
 
-interface ResetPasswordProps {
-    token: string;
-}
-
-export default function ResetPassword({ token }: ResetPasswordProps) {
-    const { data, setData, post, processing, errors } = useForm({
-        token: token,
-        password: '',
-        password_confirmation: '',
-    });
-
-    const handleSubmit = (e: FormEvent) => {
-        e.preventDefault();
+export default function ResetPassword({ token }: { token: string }) {
+    const { data, setData, post, processing, errors } = useForm({ token, password: '', password_confirmation: '' });
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
         post(route('password.reset'));
     };
-
     return (
         <>
             <Head title="Reset Password" />
-            <div className="min-h-screen w-full flex flex-col lg:grid lg:grid-cols-2">
-                <div className="flex items-center justify-center p-8 bg-white order-2 lg:order-1">
-                    <div className="w-full max-w-sm mx-auto">
-                        <div className="mb-8">
-                            <h2 className="text-3xl font-bold text-gray-900">Reset Password</h2>
-                            <p className="text-gray-500 mt-2">Masukkan password baru untuk akun Anda</p>
-                        </div>
-                        <form onSubmit={handleSubmit} className="space-y-4">
-                            <div>
-                                <Label htmlFor="password">Password Baru</Label>
-                                <PasswordInput
-                                    id="password"
-                                    required
-                                    value={data.password}
-                                    onChange={(e) => setData('password', e.target.value)}
-                                    error={errors.password}
-                                    className="h-12 mt-1"
-                                />
-                            </div>
-                            <div>
-                                <Label htmlFor="password_confirmation">Konfirmasi Password Baru</Label>
-                                <PasswordInput
-                                    id="password_confirmation"
-                                    required
-                                    value={data.password_confirmation}
-                                    onChange={(e) => setData('password_confirmation', e.target.value)}
-                                    error={errors.password_confirmation}
-                                    className="h-12 mt-1"
-                                />
-                            </div>
-                            <Button variant="secondary" type="submit" className="h-12 w-full text-base font-semibold" disabled={processing}>
-                                {processing ? 'Mengubah Password...' : 'Reset Password'}
-                            </Button>
-                        </form>
-                        <div className="mt-6 text-center text-sm">
-                            <Link href={route('login')} className="font-semibold text-indigo-600 hover:underline">
-                                Kembali ke Login
-                            </Link>
-                        </div>
+            <AuthShell
+                eyebrow="New credentials"
+                title="Buat password baru."
+                description="Gunakan password yang kuat dan berbeda dari password sebelumnya."
+                backHref={route('login')}
+                asideTitle="Amankan akun sebelum melanjutkan."
+            >
+                <form onSubmit={submit} className="space-y-5">
+                    <div>
+                        <Label htmlFor="password" className="form-label">
+                            Password baru
+                        </Label>
+                        <PasswordInput
+                            id="password"
+                            required
+                            value={data.password}
+                            onChange={(e) => setData('password', e.target.value)}
+                            error={errors.password}
+                            className="field-control mt-2"
+                        />
                     </div>
-                </div>
-                <div className="relative h-64 lg:h-full">
-                    <img
-                        src="/img/background-gambar.gif"
-                        alt="Abstract art representing data and bugs"
-                        className="absolute inset-0 h-full w-full object-cover"
-                        onError={(e) => e.currentTarget.src = 'https://placehold.co/1080x1920/111827/ffffff?text=Image+Error'}
-                    />
-                    <div className="relative z-10 flex flex-col justify-end h-full bg-black/25 p-10 text-white">
-                        <h1 className="text-5xl font-bold">BugReport</h1>
-                        <p className="mt-4 text-xl">Buat password baru yang aman</p>
+                    <div>
+                        <Label htmlFor="password_confirmation" className="form-label">
+                            Konfirmasi password
+                        </Label>
+                        <PasswordInput
+                            id="password_confirmation"
+                            required
+                            value={data.password_confirmation}
+                            onChange={(e) => setData('password_confirmation', e.target.value)}
+                            error={errors.password_confirmation}
+                            className="field-control mt-2"
+                        />
                     </div>
-                </div>
-            </div>
+                    <button type="submit" disabled={processing} className="primary-action h-12 w-full">
+                        {processing ? 'Menyimpan...' : 'Simpan password baru'}
+                        <KeyRound size={17} />
+                    </button>
+                </form>
+            </AuthShell>
         </>
     );
 }

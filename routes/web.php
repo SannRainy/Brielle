@@ -16,10 +16,9 @@ use App\Http\Controllers\WablasController;
 use App\Http\Controllers\WebhookController;
 use App\Http\Controllers\PasswordResetController;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Redirect;
 use Inertia\Inertia;
 
-Route::get('/', fn() => Redirect::to('/login'));
+Route::get('/', fn() => Inertia::render('landing'))->name('home');
 
 Route::get('/login', fn() => Inertia::render('auth/login'))->name('login');
 Route::get('/register', fn() => Inertia::render('auth/register'))->name('register');
@@ -38,7 +37,7 @@ Route::post('/wablas/webhook', [WablasController::class, 'handleWebhook'])->name
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', function () {
         $user = auth()->user();
-        $role = method_exists($user->role, 'value') ? $user->role->value : $user->role;
+        $role = $user->role instanceof \BackedEnum ? $user->role->value : (string) $user->role;
 
         return match ($role) {
             'admin' => redirect('/admin/dashboard'),
@@ -89,8 +88,8 @@ Route::middleware(['auth'])->group(function () {
 // ADMIN ROUTES
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('admin.dashboard');
-    Route::resource('/users', UserController::class);
-    Route::resource('bugs', AdminBugController::class)->names([
+    Route::resource('/users', UserController::class)->only(['index', 'edit', 'update', 'destroy']);
+    Route::resource('bugs', AdminBugController::class)->only(['index', 'store', 'update', 'destroy'])->names([
         'index' => 'bugs.index',
         'store' => 'bugs.store',
         'update' => 'bugs.update',
@@ -111,7 +110,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
 
 // DEVELOPER ROUTES
 Route::middleware(['auth', 'role:developer'])->prefix('developer')->group(function () {
-    Route::get('/dashboard', [DeveloperDashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard', [DeveloperDashboardController::class, 'index'])->name('developer.dashboard');
     Route::get('/bugs', [DeveloperBugController::class, 'index'])->name('developer.bugs.index');
     Route::get('/bugs/{bug}', [DeveloperBugController::class, 'show'])->name('developer.bugs.show');
     Route::put('/bugs/{bug}', [DeveloperBugController::class, 'update'])->name('developer.bugs.update');
@@ -127,7 +126,7 @@ Route::middleware(['auth', 'role:client'])->prefix('client')->group(function () 
     Route::get('/dashboard', [\App\Http\Controllers\Client\DashboardController::class, 'index'])->name('client.dashboard');
     Route::get('/project', [\App\Http\Controllers\Client\ProjectController::class, 'index'])->name('client.project');
     Route::get('/project/{project}', [\App\Http\Controllers\Client\ProjectController::class, 'show'])->name('client.project.show');
-    Route::resource('bugs', ClientBugController::class)->names([
+    Route::resource('bugs', ClientBugController::class)->only(['index', 'store'])->names([
         'index' => 'client.bugs.index',
         'store' => 'client.bugs.store',
         'update' => 'client.bugs.update',

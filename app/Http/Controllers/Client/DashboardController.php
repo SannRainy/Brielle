@@ -18,12 +18,12 @@ class DashboardController extends Controller
     {
         $user = Auth::user();
 
-        $data = Cache::remember('client_dashboard_' . $user->id, 300, function () use ($user) {
+        $data = Cache::remember('client_dashboard_v2_' . $user->id, 300, function () use ($user) {
             $projectIds = Project::where('client_id', $user->id)->pluck('id');
 
             $stats = [
                 'bugReported' => Bug::whereIn('project_id', $projectIds)->count(),
-                'bugFixed' => Bug::whereIn('project_id', $projectIds)->where('status', 'resolved')->count(),
+                'bugFixed' => Bug::whereIn('project_id', $projectIds)->whereIn('status', ['resolved', 'closed'])->count(),
                 'activeProjects' => $projectIds->count(),
             ];
 
@@ -61,7 +61,7 @@ class DashboardController extends Controller
                 ->map(fn($bug) => [
                     'id' => $bug->id,
                     'title' => $bug->title,
-                    'project' => $bug->project->name,
+                    'project' => $bug->project?->name ?? 'Project tidak tersedia',
                     'status' => $bug->status,
                     'full_bug' => $bug->load('reporter', 'assignee', 'attachments'),
                 ]);

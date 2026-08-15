@@ -51,9 +51,11 @@ class DashboardController extends Controller
             $resolvedCounts[] = $count;
         }
         $driver = DB::getDriverName();
-        $secondsDiffExpr = $driver === 'pgsql'
-            ? "EXTRACT(EPOCH FROM (resolved_at - created_at))"
-            : "TIMESTAMPDIFF(SECOND, created_at, resolved_at)";
+        $secondsDiffExpr = match ($driver) {
+            'pgsql' => "EXTRACT(EPOCH FROM (resolved_at - created_at))",
+            'sqlite' => "(JULIANDAY(resolved_at) - JULIANDAY(created_at)) * 86400",
+            default => "TIMESTAMPDIFF(SECOND, created_at, resolved_at)",
+        };
 
         $avgSeconds = Bug::where('assigned_to', $userId)
             ->whereNotNull('resolved_at')

@@ -1,30 +1,19 @@
-import React from 'react';
 import { Search } from 'lucide-react';
+import React from 'react';
 
 interface SearchInputProps {
     value: string;
     onChange: (value: string) => void;
     placeholder?: string;
-    className?: string; 
+    className?: string;
 }
 
-const SearchInput: React.FC<SearchInputProps> = ({
-    value,
-    onChange,
-    placeholder = 'Cari...',
-    className = ''
-}) => {
+const SearchInput: React.FC<SearchInputProps> = ({ value, onChange, placeholder = 'Cari...', className = '' }) => {
     return (
         <div className={`relative ${className}`}>
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 pointer-events-none" />
-            
-            <input
-                type="text"
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                placeholder={placeholder}
-                className="w-full pl-10 pr-4 py-2 bg-white text-sm focus:ring-0 focus:outline-none rounded-lg shadow-sm "
-            />
+            <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-ink/35" />
+
+            <input type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="field-control pl-11" />
         </div>
     );
 };

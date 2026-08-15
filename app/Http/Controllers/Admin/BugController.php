@@ -171,4 +171,17 @@ class BugController extends Controller
 
         return redirect()->route('bugs.index')->with('success', 'Bug updated successfully.');
     }
+
+    public function destroy(Bug $bug)
+    {
+        foreach ($bug->attachments as $attachment) {
+            if (Storage::disk('public')->exists($attachment->file_path)) {
+                Storage::disk('public')->delete($attachment->file_path);
+            }
+        }
+
+        $bug->delete();
+
+        return redirect()->route('bugs.index')->with('success', 'Bug deleted successfully.');
+    }
 }

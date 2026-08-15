@@ -1,57 +1,39 @@
-import { EyeClosed, Eye } from 'lucide-react';
-import React, { useState } from 'react';
-import { IoEyeOffOutline } from "react-icons/io5";
+import { Eye, EyeOff } from 'lucide-react';
+import { useState } from 'react';
 
-
-interface PasswordInputProps {
+interface Props {
     id?: string;
     value: string;
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
     required?: boolean;
     className?: string;
     error?: string;
 }
-
-export default function PasswordInput({
-    id = 'password',
-    value,
-    onChange,
-    required = false,
-    className = '',
-    error,
-}: PasswordInputProps) {
-    const [showPassword, setShowPassword] = useState(false);
-
-    const baseClasses = "appearance-none block w-full px-3 py-2 border rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm";
-    const errorClasses = "border-red-500 focus:ring-red-500 focus:border-red-500";
-
+export default function PasswordInput({ id = 'password', value, onChange, required = false, className = '', error }: Props) {
+    const [visible, setVisible] = useState(false);
     return (
         <div>
             <div className="relative">
                 <input
                     id={id}
-                    type={showPassword ? 'text' : 'password'}
+                    type={visible ? 'text' : 'password'}
                     value={value}
                     onChange={onChange}
                     required={required}
-                    placeholder='Masukkan Password'
-                    className={`${baseClasses} pr-10 ${error ? errorClasses : ''} ${className}`}
+                    autoComplete={id.includes('confirmation') ? 'new-password' : 'current-password'}
+                    placeholder="Masukkan password"
+                    className={`field-control pr-12 ${error ? 'border-danger focus:border-danger' : ''} ${className}`}
                 />
                 <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500" // Pindahkan styling ke komponen ikon
-                    aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                    onClick={() => setVisible((value) => !value)}
+                    className="absolute inset-y-0 right-0 grid w-12 place-items-center text-ink/35 hover:text-ink"
+                    aria-label={visible ? 'Sembunyikan password' : 'Tampilkan password'}
                 >
-
-                    {showPassword ? (
-                        <Eye  className="w-5 h-5"/>
-                    ) : (
-                        <IoEyeOffOutline className="w-5 h-5" />
-                    )}
+                    {visible ? <Eye size={18} /> : <EyeOff size={18} />}
                 </button>
             </div>
-            {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+            {error && <p className="mt-2 text-xs font-medium text-danger">{error}</p>}
         </div>
     );
 }

@@ -1,5 +1,7 @@
-import React, { useEffect } from 'react';
+import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import { useForm } from '@inertiajs/react';
+import { X } from 'lucide-react';
+import React from 'react';
 
 // Tipe data untuk props
 interface User {
@@ -17,7 +19,7 @@ interface UserEditModalProps {
 }
 
 const UserEditModal: React.FC<UserEditModalProps> = ({ user, onClose }) => {
-    const { data, setData, put, processing, errors, reset } = useForm({
+    const { data, setData, put, processing, errors } = useForm({
         name: user.name,
         email: user.email,
         phone: user.phone || '',
@@ -29,115 +31,124 @@ const UserEditModal: React.FC<UserEditModalProps> = ({ user, onClose }) => {
         e.preventDefault();
         put(route('users.update', user.id), {
             preserveScroll: true,
-            onSuccess: () => onClose,
-        
-            onError: (errors) => {
-            alert('Server merespons dengan error:\n\n' + JSON.stringify(errors, null, 2));
-        },
+            onSuccess: onClose,
         });
     };
-    
-    useEffect(() => {
-        reset({
-            name: user.name,
-            email: user.email,
-            phone: user.phone || '',
-            asal: user.asal || '',
-            role: user.role,
-        });
-    }, [user]);
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 bg-opacity-50" onClick={onClose}>
-            <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl transform transition-all" onClick={e => e.stopPropagation()}>
-                <div className="p-6">
-                    <div className="flex justify-between items-center pb-4 border-b">
-                        <h3 className="text-xl font-semibold text-gray-800">Edit Pengguna: {user.name}</h3>
-                        <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-3xl">&times;</button>
-                    </div>
+        <Dialog open onClose={onClose} className="relative z-50">
+            <div className="fixed inset-0 bg-ink/65" />
+            <div className="fixed inset-0 overflow-y-auto p-3 sm:p-6">
+                <div className="flex min-h-full items-center justify-center">
+                    <DialogPanel className="w-full max-w-2xl overflow-hidden border border-ink/15 bg-paper text-ink">
+                        <div className="max-h-[90vh] overflow-y-auto p-5 sm:p-6">
+                            <div className="section-header items-start sm:items-start">
+                                <div>
+                                    <p className="section-kicker">User management</p>
+                                    <DialogTitle className="section-heading">Edit {user.name}</DialogTitle>
+                                </div>
+                                <button
+                                    onClick={onClose}
+                                    className="grid h-9 w-9 cursor-pointer place-items-center border border-ink/15 hover:border-ink"
+                                >
+                                    <X size={17} />
+                                </button>
+                            </div>
 
-                    <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-                        {/* Nama */}
-                        <div>
-                            <label htmlFor="name" className="block text-sm font-medium text-gray-700">Nama</label>
-                            <input
-                                id="name" type="text" value={data.name}
-                                onChange={(e) => setData('name', e.target.value)}
-                                className="mt-1 p-2 block w-full rounded-md border border-gray-400 "
-                            />
-                            {errors.name && <p className="text-xs text-red-500 mt-1">{errors.name}</p>}
-                        </div>
+                            <form onSubmit={handleSubmit} className="mt-6 grid gap-4 sm:grid-cols-2">
+                                {/* Nama */}
+                                <div>
+                                    <label htmlFor="name" className="form-label">
+                                        Nama
+                                    </label>
+                                    <input
+                                        id="name"
+                                        type="text"
+                                        value={data.name}
+                                        onChange={(e) => setData('name', e.target.value)}
+                                        className="field-control mt-2"
+                                    />
+                                    {errors.name && <p className="form-error">{errors.name}</p>}
+                                </div>
 
-                        {/* Email */}
-                        <div>
-                            <label htmlFor="email" className="block text-sm font-medium text-gray-700">Email</label>
-                            <input
-                                id="email" type="email" value={data.email}
-                                onChange={(e) => setData('email', e.target.value)}
-                                className="mt-1 p-2 block w-full rounded-md border border-gray-400 "
-                            />
-                            {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email}</p>}
-                        </div>
-                        
-                        {/* Nomor HP */}
-                        <div>
-                            <label htmlFor="phone" className="block text-sm font-medium text-gray-700">Nomor HP</label>
-                            <input
-                                id="phone" type="text" value={data.phone}
-                                onChange={(e) => setData('phone', e.target.value)}
-                                className="mt-1 p-2 block w-full rounded-md border border-gray-400 "
-                            />
-                            {errors.phone && <p className="text-xs text-red-500 mt-1">{errors.phone}</p>}
-                        </div>
+                                {/* Email */}
+                                <div>
+                                    <label htmlFor="email" className="form-label">
+                                        Email
+                                    </label>
+                                    <input
+                                        id="email"
+                                        type="email"
+                                        value={data.email}
+                                        onChange={(e) => setData('email', e.target.value)}
+                                        className="field-control mt-2"
+                                    />
+                                    {errors.email && <p className="form-error">{errors.email}</p>}
+                                </div>
 
-                         {/* Asal */}
-                         <div>
-                            <label htmlFor="asal" className="block text-sm font-medium text-gray-700">Asal</label>
-                            <input
-                                id="asal" type="text" value={data.asal}
-                                onChange={(e) => setData('asal', e.target.value)}
-                                className="mt-1 p-2 block w-full rounded-md border border-gray-400 "
-                            />
-                            {errors.asal && <p className="text-xs text-red-500 mt-1">{errors.asal}</p>}
-                        </div>
-                        
-                        {/* Role */}
-                         <div>
-                            <label htmlFor="role" className="block text-sm font-medium text-gray-700">Role</label>
-                            <select
-                                id="role"
-                                value={data.role}
-                                onChange={(e) => setData('role', e.target.value as 'admin' | 'developer' | 'client')}
-                                className="mt-1 p-2 block w-full rounded-md border border-gray-400 "
-                            >
-                                <option value="admin">Admin</option>
-                                <option value="developer">Developer</option>
-                                <option value="client">Client</option>
-                            </select>
-                            {errors.role && <p className="text-xs text-red-500 mt-1">{errors.role}</p>}
-                        </div>
+                                {/* Nomor HP */}
+                                <div>
+                                    <label htmlFor="phone" className="form-label">
+                                        Nomor HP
+                                    </label>
+                                    <input
+                                        id="phone"
+                                        type="text"
+                                        value={data.phone}
+                                        onChange={(e) => setData('phone', e.target.value)}
+                                        className="field-control mt-2"
+                                    />
+                                    {errors.phone && <p className="form-error">{errors.phone}</p>}
+                                </div>
 
-                        {/* Tombol Aksi */}
-                        <div className="flex items-center justify-end gap-4 pt-4">
-                            <button
-                                type="button"
-                                onClick={onClose}
-                                className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
-                            >
-                                Batal
-                            </button>
-                            <button
-                                type="submit"
-                                disabled={processing}
-                                className="inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-blue-500 hover:bg-indigo-700 disabled:opacity-50"
-                            >
-                                {processing ? 'Menyimpan...' : 'Simpan Perubahan'}
-                            </button>
+                                {/* Asal */}
+                                <div>
+                                    <label htmlFor="asal" className="form-label">
+                                        Asal
+                                    </label>
+                                    <input
+                                        id="asal"
+                                        type="text"
+                                        value={data.asal}
+                                        onChange={(e) => setData('asal', e.target.value)}
+                                        className="field-control mt-2"
+                                    />
+                                    {errors.asal && <p className="form-error">{errors.asal}</p>}
+                                </div>
+
+                                {/* Role */}
+                                <div className="sm:col-span-2">
+                                    <label htmlFor="role" className="form-label">
+                                        Role
+                                    </label>
+                                    <select
+                                        id="role"
+                                        value={data.role}
+                                        onChange={(e) => setData('role', e.target.value as 'admin' | 'developer' | 'client')}
+                                        className="field-control mt-2"
+                                    >
+                                        <option value="admin">Admin</option>
+                                        <option value="developer">Developer</option>
+                                        <option value="client">Client</option>
+                                    </select>
+                                    {errors.role && <p className="form-error">{errors.role}</p>}
+                                </div>
+
+                                {/* Tombol Aksi */}
+                                <div className="flex flex-col-reverse gap-2 border-t border-ink/6 pt-5 sm:col-span-2 sm:flex-row sm:justify-end">
+                                    <button type="button" onClick={onClose} className="secondary-action">
+                                        Batal
+                                    </button>
+                                    <button type="submit" disabled={processing} className="primary-action">
+                                        {processing ? 'Menyimpan...' : 'Simpan Perubahan'}
+                                    </button>
+                                </div>
+                            </form>
                         </div>
-                    </form>
+                    </DialogPanel>
                 </div>
             </div>
-        </div>
+        </Dialog>
     );
 };
 

@@ -1,4 +1,4 @@
-import AuthSimpleLayout from "./auth/auth-simple-layout";
+import AuthSimpleLayout from './auth/auth-simple-layout';
 
 interface AuthLayoutProps {
     title: string;
@@ -9,12 +9,10 @@ interface AuthLayoutProps {
 export default function AuthLayout({ children, title, description }: AuthLayoutProps) {
     return (
         <AuthSimpleLayout>
-            <div className="max-w-md w-full space-y-6">
+            <div className="w-full max-w-md space-y-6">
                 <div className="text-center">
-                    <h2 className="text-2xl font-bold text-gray-900">{title}</h2>
-                    {description && (
-                        <p className="mt-2 text-sm text-gray-600">{description}</p>
-                    )}
+                    <h2 className="text-2xl font-bold text-ink">{title}</h2>
+                    {description && <p className="mt-2 text-sm text-ink/55">{description}</p>}
                 </div>
                 {children}
             </div>

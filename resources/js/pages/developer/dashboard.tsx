@@ -1,276 +1,261 @@
-import ProjectCard from '@/components/ProjectCard';
+import EmptyState from '@/components/EmptyState';
+import { PriorityBadge, StatusBadge } from '@/components/IssueBadge';
+import PageHeader from '@/components/PageHeader';
 import AppLayout from '@/layouts/app-layout';
-import { Head, usePage } from '@inertiajs/react';
-import { ArrowUpRight, CheckCircle, Code, Wrench, FolderOpenDot, PlayCircle } from 'lucide-react';
-import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer, PieLabelRenderProps } from 'recharts';
-import { ReactNode, useState } from 'react';
+import { palette } from '@/lib/palette';
 import { useTour } from '@/tour/TourProvider';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { ArrowRight, Bug, CheckCircle2, CircleDot, Clock3, Columns3, PlayCircle, Wrench } from 'lucide-react';
+import { ReactNode } from 'react';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
-
-type StatCardProps = {
-  icon: ReactNode;
-  title: string;
-  value: string | number;
-  iconBgColor: string;
-  href: string;
+type BugItem = {
+    id: number;
+    title: string;
+    priority: string;
+    status: string;
+    project: string;
+    reporter: string;
+    assignee: string;
+    created_at: string;
 };
-
-type ProjectCardProps = {
-  projectTitle: string;
-  status: 'Ditinjau' | 'Dikerjakan' | 'Selesai';
-  taskTitle: string;
-  assignee: string;
-  clientName: string;
-};
-
-type Bug = {
-  id: number;
-  title: string;
-  priority: string;
-  status: string;
-  project: string;
-  reporter: string;
-  assignee: string;
-  created_at: string;
-};
-
 type Props = {
-  bugCountFromClients: number;
-  bugDetails: Bug[];
-  bugStatusStats: {
-    open: number;
-    in_progress: number;
-    resolved: number;
-    closed: number;
-  };
+    bugCountFromClients: number;
+    bugDetails: BugItem[];
+    bugStatusStats: { open: number; in_progress: number; resolved: number; closed?: number };
+    weeklyResolved: { labels: string[]; counts: number[] };
+    avgLeadHours: number;
 };
 
-type PropsTrends = { myTrends?: { labels:string[]; resolvedCounts:number[]; avgLeadHours:number } };
-
-const StatCard = ({ icon, title, value, iconBgColor, href }: StatCardProps) => (
-  <a
-    href={href}
-    className="group bg-white p-5 rounded-xl flex flex-col transition-all hover:shadow-lg hover:-translate-y-1"
-  >
-    <div className="flex justify-between items-start">
-      <div className={`p-[11px] rounded-full ${iconBgColor} text-white w-10 h-10 mb-4 flex-shrink-0`}>
-        {icon}
-      </div>
-      <ArrowUpRight size={20} className="text-gray-400 group-hover:text-gray-800 transition-colors" />
-    </div>
-    <div>
-      <p className="text-sm font-medium text-gray-500">{title}</p>
-      <p className="text-3xl font-semibold text-gray-800">{value}</p>
-    </div>
-  </a>
-);
-
-const convertStatus = (status: string): 'Ditinjau' | 'Dikerjakan' | 'Selesai' => {
-  switch (status?.toLowerCase()) {
-    case 'open':
-      return 'Ditinjau';
-    case 'in_progress':
-      return 'Dikerjakan';
-    case 'resolved':
-    case 'closed':
-      return 'Selesai';
-    default:
-      return 'Ditinjau';
-  }
-};
-
-const getBugCountByStatus = (bugs: Bug[], status: 'Ditinjau' | 'Dikerjakan' | 'Selesai') =>
-  bugs.filter((b) => convertStatus(b.status) === status).length;
+function Metric({ icon, label, value, note, accent }: { icon: ReactNode; label: string; value: string | number; note: string; accent: string }) {
+    return (
+        <div className="surface-card p-5">
+            <div className="flex items-center justify-between">
+                <span className={`grid h-10 w-10 place-items-center ${accent}`}>{icon}</span>
+                <span className="text-[10px] font-semibold tracking-[0.14em] text-rust uppercase">Live</span>
+            </div>
+            <p className="metric-value mt-5">{value}</p>
+            <p className="metric-label mt-2">{label}</p>
+            <p className="mt-1 text-xs text-ink/35">{note}</p>
+        </div>
+    );
+}
 
 export default function Dashboard() {
-  const { bugCountFromClients, bugDetails, bugStatusStats = { open: 0, in_progress: 0, resolved: 0, closed: 0 } } =
-    usePage<Props>().props;
+    const {
+        bugCountFromClients,
+        bugDetails = [],
+        bugStatusStats = { open: 0, in_progress: 0, resolved: 0 },
+        weeklyResolved = { labels: [], counts: [] },
+        avgLeadHours = 0,
+    } = usePage<Props>().props;
+    const { start } = useTour();
+    const total = bugCountFromClients || bugDetails.length;
+    const completionRate = total ? Math.round(((bugStatusStats.resolved ?? 0) / total) * 100) : 0;
+    const weeklyData = weeklyResolved.labels.map((label, index) => ({ name: label, selesai: weeklyResolved.counts[index] ?? 0 }));
+    const recentBugs = bugDetails.slice(0, 7);
+    const statusRows = [
+        { label: 'Open', value: bugStatusStats.open ?? 0, color: palette.info },
+        { label: 'In progress', value: bugStatusStats.in_progress ?? 0, color: palette.rust },
+        { label: 'Resolved', value: bugStatusStats.resolved ?? 0, color: palette.success },
+    ];
 
-    const { myTrends } = usePage<{ /*...*/ } & PropsTrends>().props;
-    const lineData = (myTrends?.labels || []).map((lbl, i) => ({
-    name: lbl,
-    selesai: myTrends?.resolvedCounts?.[i] ?? 0
-    }));
-
-  const { start } = useTour();
-
-  const statCardsData: StatCardProps[] = [
-    { icon: <FolderOpenDot size={18} />, title: 'Bug Ditinjau', value: getBugCountByStatus(bugDetails, 'Ditinjau'), iconBgColor: 'bg-yellow-500', href: '#' },
-    { icon: <Wrench size={18} />, title: 'Sedang Dikerjakan', value: getBugCountByStatus(bugDetails, 'Dikerjakan'), iconBgColor: 'bg-purple-500', href: '#' },
-    { icon: <CheckCircle size={18} />, title: 'Bug Selesai', value: getBugCountByStatus(bugDetails, 'Selesai'), iconBgColor: 'bg-green-500', href: '#' },
-    { icon: <Code size={18} />, title: 'Total Bug', value: bugDetails.length, iconBgColor: 'bg-blue-500', href: '#' },
-  ];
-
-  const projectsData: ProjectCardProps[] = bugDetails.map((bug) => ({
-    projectTitle: bug.project ?? '-',
-    status: convertStatus(bug.status),
-    taskTitle: `[${bug.priority?.toUpperCase() || 'UNKNOWN'}] ${bug.title}`,
-    assignee: bug.assignee || '-',
-    clientName: bug.reporter || '-',
-  }));
-
-  const COLORS = ['#F59E0B', '#8B5CF6', '#22C55E'];
-  const gradientIds = ['statusGradient0', 'statusGradient1', 'statusGradient2'];
-
-
-  const renderCustomizedLabel = ({
-    cx,
-    cy,
-    midAngle,
-    innerRadius,
-    outerRadius,
-    percent,
-  }: PieLabelRenderProps) => {
-    if (!percent) return null;
-    const RAD = Math.PI / 180;
-    const cxNum = Number(cx ?? 0);
-    const cyNum = Number(cy ?? 0);
-    const inner = Number(innerRadius ?? 0);
-    const outer = Number(outerRadius ?? 0);
-    const radius = inner + (outer - inner) * 0.6;
-    const x = cxNum + radius * Math.cos(-midAngle * RAD);
-    const y = cyNum + radius * Math.sin(-midAngle * RAD);
+    const runTour = () =>
+        start(
+            [
+                {
+                    element: '#dev-stat-cards',
+                    popover: { title: 'Gambaran Umum', description: 'Ringkasan pekerjaan aktif dan performa penyelesaian.' },
+                },
+                { element: '#dev-bug-chart', popover: { title: 'Produktivitas', description: 'Tren bug yang diselesaikan setiap minggu.' } },
+                {
+                    element: '#dev-activity-list',
+                    popover: { title: 'Antrean Terbaru', description: 'Tiket terbaru yang membutuhkan perhatian tim.' },
+                },
+            ],
+            { cursor: false },
+        );
 
     return (
-      <text
-        x={x}
-        y={y}
-        fill="white"
-        textAnchor="middle"
-        dominantBaseline="central"
-        className="text-xs font-semibold drop-shadow-sm"
-      >
-        {`${((percent ?? 0) * 100).toFixed(0)}%`}
-      </text>
-    );
-  };
+        <AppLayout>
+            <Head title="Developer Dashboard" />
+            <div className="app-page">
+                <PageHeader
+                    eyebrow="Build desk"
+                    title="Developer workbench"
+                    description="Kelola workload, ritme penyelesaian, dan antrean tiket terbaru."
+                    actions={
+                        <>
+                            <button onClick={runTour} className="secondary-action">
+                                <PlayCircle size={17} />
+                                Panduan
+                            </button>
+                            <Link href={route('developer.board')} className="primary-action">
+                                <Columns3 size={17} />
+                                Buka board
+                            </Link>
+                        </>
+                    }
+                />
 
-  const StatusData = [
-    { name: 'Open', value: bugStatusStats.open },
-    { name: 'In Progress', value: bugStatusStats.in_progress },
-    { name: 'Resolved', value: bugStatusStats.resolved },
-  ];
+                <section className="feature-surface relative mb-5 p-6 sm:p-7">
+                    <div className="relative grid gap-6 lg:grid-cols-[1fr_340px] lg:items-center">
+                        <div className="max-w-2xl">
+                            <p className="text-[10px] font-semibold tracking-[0.18em] text-rust uppercase">Current sprint pulse</p>
+                            <h2 className="mt-4 font-serif text-4xl leading-none font-normal tracking-[-0.04em] md:text-5xl">
+                                {bugStatusStats.in_progress ?? 0} isu sedang bergerak menuju selesai.
+                            </h2>
+                            <p className="mt-4 max-w-xl text-sm leading-6 text-paper/50">
+                                Fokus berikutnya ada pada {bugStatusStats.open ?? 0} tiket yang masih menunggu tinjauan. Buka board untuk mengatur
+                                prioritas tim.
+                            </p>
+                        </div>
+                        <div className="border border-paper/10 bg-paper/6 p-5 backdrop-blur">
+                            <div className="flex items-end justify-between">
+                                <div>
+                                    <p className="text-xs font-bold text-paper/40">Completion rate</p>
+                                    <p className="mt-1 font-serif text-5xl font-normal text-rust">{completionRate}%</p>
+                                </div>
+                                <CheckCircle2 className="text-rust" size={28} />
+                            </div>
+                            <div className="mt-5 h-1 overflow-hidden bg-paper/10">
+                                <div className="h-full bg-rust" style={{ width: `${completionRate}%` }} />
+                            </div>
+                            <p className="mt-3 text-xs text-paper/35">
+                                {bugStatusStats.resolved ?? 0} dari {total} tiket telah diselesaikan
+                            </p>
+                        </div>
+                    </div>
+                </section>
 
-  const runTour = () => {
-    start(
-      [
-        {
-          element: '#dev-stat-cards',
-          popover: {
-            title: 'Gambaran Umum',
-            description:
-              'Empat kartu ini nunjukin ringkasan pekerjaan: sedang ditinjau, dikerjakan, selesai, dan total bug.',
-          },
-        },
-        {
-          element: '#dev-bug-chart',
-          popover: {
-            title: 'Statistik Status',
-            description:
-              'Diagram donat untuk distribusi status bug. Hover untuk lihat jumlahnya.',
-          },
-        },
-        {
-          element: '#dev-activity-list',
-          popover: {
-            title: 'Aktivitas Terbaru',
-            description:
-              'Kartu aktivitas terbaru dari project/bug. Cara cepat menangkap konteks harian.',
-          },
-        },
-      ],
-      { cursor: false }
-    );
-  };
+                <section id="dev-stat-cards" className="mb-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                    <Metric
+                        icon={<CircleDot size={19} />}
+                        label="Perlu ditinjau"
+                        value={bugStatusStats.open ?? 0}
+                        note="Tiket belum dimulai"
+                        accent="bg-skywash text-ink"
+                    />
+                    <Metric
+                        icon={<Wrench size={19} />}
+                        label="Dalam proses"
+                        value={bugStatusStats.in_progress ?? 0}
+                        note="Sedang dikerjakan tim"
+                        accent="bg-cream text-rust"
+                    />
+                    <Metric
+                        icon={<CheckCircle2 size={19} />}
+                        label="Terselesaikan"
+                        value={bugStatusStats.resolved ?? 0}
+                        note={`${completionRate}% dari seluruh tiket`}
+                        accent="bg-rust/10 text-rust"
+                    />
+                    <Metric
+                        icon={<Clock3 size={19} />}
+                        label="Rata-rata lead time"
+                        value={`${avgLeadHours}j`}
+                        note="Waktu hingga resolved"
+                        accent="bg-skywash text-ink"
+                    />
+                </section>
 
-  return (
-    <AppLayout>
-      <Head title="Developer Dashboard" />
-      <div className="p-4 md:p-6">
-        <header className="mb-10 flex flex-wrap items-center justify-between gap-6">
-          <h2 className="text-2xl font-semibold text-gray-400">Developer Dashboard</h2>
+                <div className="grid gap-5 xl:grid-cols-[1.15fr_0.85fr]">
+                    <section id="dev-bug-chart" className="surface-card p-5 sm:p-6">
+                        <div className="section-header mb-5">
+                            <div>
+                                <p className="section-kicker">Delivery rhythm</p>
+                                <h3 className="section-heading text-xl">Penyelesaian mingguan</h3>
+                            </div>
+                            <span className="border border-ink/10 bg-cream/50 px-3 py-1.5 text-xs font-semibold text-ink/55">8 minggu</span>
+                        </div>
+                        <div className="h-[290px]">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={weeklyData} margin={{ top: 5, right: 5, left: -25, bottom: 0 }}>
+                                    <CartesianGrid strokeDasharray="4 4" vertical={false} stroke={palette.line} />
+                                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: palette.muted }} dy={10} />
+                                    <YAxis axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 11, fill: palette.muted }} />
+                                    <Tooltip
+                                        cursor={{ fill: palette.cream }}
+                                        contentStyle={{ borderRadius: 0, border: `1px solid ${palette.line}`, boxShadow: 'none' }}
+                                        formatter={(value: number) => [`${value} bug`, 'Selesai']}
+                                    />
+                                    <Bar dataKey="selesai" fill={palette.ink} maxBarSize={34} />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </section>
 
-          {/* ⬇️ tombol tutorial */}
-          <button
-            onClick={runTour}
-            className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-gray-50"
-          >
-            <PlayCircle className="h-4 w-4" />
-            Tutorial
-          </button>
-        </header>
-
-        <main className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Kartu Statistik */}
-          <section id="dev-stat-cards" className="lg:col-span-2 flex flex-col gap-8">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              {statCardsData.map((stat, index) => (
-                <StatCard key={index} {...stat} />
-              ))}
-            </div>
-
-            {/* Chart */}
-            <div id="dev-bug-chart" className="rounded-2xl bg-white shadow-sm mt-6">
-              <div className="px-6 pt-5 pb-4">
-                <h3 className="text-xl font-semibold text-gray-800">Statistik Bug</h3>
-                <p className="mt-1 text-sm text-gray-500">Status</p>
-              </div>
-
-              <div className="px-4 md:px-6 py-6">
-                <div className="h-[340px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <defs>
-                        {StatusData.map((_, i) => (
-                          <linearGradient key={i} id={gradientIds[i]} x1="0" y1="0" x2="1" y2="1">
-                            <stop offset="0%" stopColor={COLORS[i]} stopOpacity={0.8} />
-                            <stop offset="100%" stopColor={COLORS[i]} stopOpacity={0.4} />
-                          </linearGradient>
-                        ))}
-                      </defs>
-                      <Legend layout="horizontal" verticalAlign="top" align="center" wrapperStyle={{ paddingBottom: 8 }} />
-                      <Pie
-                        data={StatusData}
-                        cx="50%"
-                        cy="56%"
-                        innerRadius={60}
-                        outerRadius={110}
-                        labelLine={false}
-                        label={renderCustomizedLabel}
-                        dataKey="value"
-                        isAnimationActive={true}
-                        animationDuration={800}
-                      >
-                        {StatusData.map((_, i) => (
-                          <Cell key={i} fill={`url(#${gradientIds[i]})`} />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        contentStyle={{
-                          fontSize: '14px',
-                          borderRadius: '8px',
-                          boxShadow: '0 2px 10px rgba(0,0,0,0.15)',
-                        }}
-                        formatter={(v: number, n: string) => [`${v} bug`, n]}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
+                    <section className="surface-card p-5 sm:p-6">
+                        <div className="section-header mb-5">
+                            <div>
+                                <p className="section-kicker">Queue health</p>
+                                <h3 className="section-heading text-xl">Distribusi pekerjaan</h3>
+                            </div>
+                        </div>
+                        <div className="space-y-7">
+                            {statusRows.map((row) => {
+                                const percent = total ? Math.round((row.value / total) * 100) : 0;
+                                return (
+                                    <div key={row.label}>
+                                        <div className="mb-2 flex justify-between">
+                                            <span className="text-sm font-bold text-ink">{row.label}</span>
+                                            <span className="font-serif text-base">
+                                                {row.value} <span className="text-xs text-ink/35">({percent}%)</span>
+                                            </span>
+                                        </div>
+                                        <div className="h-1.5 overflow-hidden bg-ink/10">
+                                            <div className="h-full" style={{ width: `${percent}%`, backgroundColor: row.color }} />
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        <Link href={route('developer.bugs.index')} className="secondary-action mt-8 flex w-full">
+                            Kelola semua tiket <ArrowRight size={16} />
+                        </Link>
+                    </section>
                 </div>
-              </div>
-            </div>
-          </section>
 
-          {/* Aktivitas Terbaru */}
-          <section id="dev-activity-list">
-            <h3 className="text-xl font-semibold text-center text-gray-600 mb-4">Aktivitas Terbaru</h3>
-            <div className="space-y-4 max-h-[815px] overflow-y-auto pr-2 rounded-xl">
-              {projectsData.map((project, index) => (
-                <ProjectCard key={index} {...project} />
-              ))}
+                <section id="dev-activity-list" className="surface-card mt-5 overflow-hidden">
+                    <div className="section-header items-end p-5 sm:flex-row sm:p-6">
+                        <div>
+                            <p className="section-kicker">Incoming queue</p>
+                            <h3 className="section-heading text-xl">Tiket terbaru</h3>
+                        </div>
+                        <Link href={route('developer.bugs.index')} className="text-sm font-semibold text-rust">
+                            Lihat semua
+                        </Link>
+                    </div>
+                    {recentBugs.length === 0 ? (
+                        <EmptyState icon={Bug} title="Antrean masih kosong" description="Tiket baru akan muncul di sini." variant="section" />
+                    ) : (
+                        <div className="divide-y divide-ink/5">
+                            {recentBugs.map((bug) => {
+                                return (
+                                    <Link
+                                        key={bug.id}
+                                        href={route('developer.bugs.index')}
+                                        className="group grid gap-4 p-5 transition hover:bg-cream/25 sm:grid-cols-[minmax(0,1fr)_150px_120px_auto] sm:items-center"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="truncate font-serif text-base font-medium group-hover:text-rust">{bug.title}</p>
+                                            <p className="mt-1 truncate text-xs text-ink/35">
+                                                {bug.project} · dilaporkan {bug.reporter}
+                                            </p>
+                                        </div>
+                                        <PriorityBadge priority={(bug.priority || 'low') as 'low' | 'medium' | 'high' | 'critical'} variant="text" />
+                                        <StatusBadge status={bug.status as 'open' | 'in_progress' | 'resolved' | 'closed'} />
+                                        <ArrowRight
+                                            size={17}
+                                            className="hidden text-ink/35 transition group-hover:translate-x-1 group-hover:text-ink sm:block"
+                                        />
+                                    </Link>
+                                );
+                            })}
+                        </div>
+                    )}
+                </section>
             </div>
-          </section>
-        </main>
-      </div>
-    </AppLayout>
-  );
+        </AppLayout>
+    );
 }

@@ -51,6 +51,8 @@ class UserController extends Controller
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
+                'phone' => $user->phone,
+                'asal' => $user->asal,
                 'role' => $user->role->value,
             ],
             'roles' => array_map(fn($role) => ['value' => $role->value, 'label' => $role->name], UserRole::cases())

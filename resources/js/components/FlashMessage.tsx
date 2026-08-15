@@ -1,59 +1,40 @@
-import React, { useEffect, useState } from 'react';
-import { CheckCircle, XCircle, X } from 'lucide-react';
+import { CheckCircle2, X, XCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
-interface FlashMessageProps {
-  message: string;
-  type: 'success' | 'error';
-  onClose?: () => void;
-  duration?: number;
+interface Props {
+    message: string;
+    type: 'success' | 'error';
+    onClose?: () => void;
+    duration?: number;
 }
-
-const FlashMessage: React.FC<FlashMessageProps> = ({
-  message,
-  type,
-  onClose,
-  duration = 5000,
-}) => {
-  const [visible, setVisible] = useState(true);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setVisible(false);
-      if (onClose) onClose();
-    }, duration);
-
-    return () => clearTimeout(timer);
-  }, [duration, onClose]);
-
-  const handleClose = () => {
-    setVisible(false);
-    if (onClose) onClose();
-  };
-
-  if (!visible) return null;
-
-  return (
-    <div
-      className={`fixed top-4 right-4 flex items-center p-4 rounded-md shadow-md ${type === 'success' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'} max-w-md z-50 animate-fade-in-down`}
-      role="alert"
-    >
-      <div className="flex items-center">
-        {type === 'success' ? (
-          <CheckCircle className="h-5 w-5 text-green-500 mr-2" />
-        ) : (
-          <XCircle className="h-5 w-5 text-red-500 mr-2" />
-        )}
-        <span className="text-sm font-medium">{message}</span>
-      </div>
-      <button
-        onClick={handleClose}
-        className="ml-4 text-gray-400 hover:text-gray-600 focus:outline-none"
-        aria-label="Close"
-      >
-        <X className="h-4 w-4" />
-      </button>
-    </div>
-  );
-};
-
-export default FlashMessage;
+export default function FlashMessage({ message, type, onClose, duration = 5000 }: Props) {
+    const [visible, setVisible] = useState(true);
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setVisible(false);
+            onClose?.();
+        }, duration);
+        return () => clearTimeout(timer);
+    }, [duration, onClose]);
+    if (!visible) return null;
+    const Icon = type === 'success' ? CheckCircle2 : XCircle;
+    return (
+        <div
+            role="alert"
+            className={`fixed top-4 right-3 left-3 z-50 flex items-center gap-3 border p-4 sm:right-4 sm:left-auto sm:max-w-md ${type === 'success' ? 'border-success/25 bg-success-soft text-success' : 'border-danger/25 bg-danger-soft text-danger'}`}
+        >
+            <Icon size={19} className="shrink-0" />
+            <span className="min-w-0 flex-1 text-sm font-medium">{message}</span>
+            <button
+                onClick={() => {
+                    setVisible(false);
+                    onClose?.();
+                }}
+                className="grid h-8 w-8 shrink-0 place-items-center border border-ink/15 hover:bg-ink/5"
+                aria-label="Tutup"
+            >
+                <X size={15} />
+            </button>
+        </div>
+    );
+}
