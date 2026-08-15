@@ -1,18 +1,18 @@
 # Brielle
 
-Brielle adalah quality workspace untuk mengelola laporan bug, project, progres penyelesaian, dan komunikasi tim dalam satu alur kerja. Aplikasi menyediakan workspace berbeda untuk Admin, Developer, dan Client dengan data yang tetap terhubung.
+Brielle is a quality workspace for managing bug reports, projects, resolution progress, and team communication in one workflow. The application provides dedicated workspaces for Admins, Developers, and Clients while keeping their data connected.
 
-## Fitur
+## Features
 
-- Landing page publik dengan light dan dark mode.
-- Autentikasi, registrasi, profil, dan reset password melalui OTP WhatsApp.
-- Dashboard berdasarkan role: Admin, Developer, dan Client.
-- Manajemen user, project, dan laporan bug.
-- Developer board untuk memantau progres tiket.
-- Attachment dan detail aktivitas pada laporan.
-- Notifikasi dan customer support workspace.
-- Tur antarmuka untuk membantu pengguna baru.
-- Tampilan responsif untuk desktop dan mobile.
+- Public landing page with light and dark modes.
+- Authentication, registration, profiles, and password resets via WhatsApp OTP.
+- Role-based dashboards for Admins, Developers, and Clients.
+- User, project, and bug report management.
+- Developer board for tracking ticket progress.
+- Attachments and activity details on reports.
+- Notifications and a customer support workspace.
+- Guided interface tours for new users.
+- Responsive layouts for desktop and mobile devices.
 
 ## Tech Stack
 
@@ -31,45 +31,45 @@ Brielle adalah quality workspace untuk mengelola laporan bug, project, progres p
 - Vite 6
 - Tailwind CSS 4
 - Recharts
-- Headless UI dan Radix UI
+- Headless UI and Radix UI
 - Lucide React
 
-## Persyaratan
+## Requirements
 
-Pastikan perangkat sudah memiliki:
+Make sure your system has the following tools installed:
 
-- PHP 8.2 atau lebih baru beserta ekstensi PostgreSQL
+- PHP 8.2 or newer with the PostgreSQL extension
 - Composer 2
-- Node.js 20 atau lebih baru
+- Node.js 20 or newer
 - npm
 - PostgreSQL
 
-Docker dan Docker Compose dapat digunakan sebagai alternatif untuk PHP dan PostgreSQL.
+Docker and Docker Compose can be used as an alternative for PHP and PostgreSQL.
 
-## Instalasi Lokal
+## Local Installation
 
-1. Clone repository dan masuk ke direktori project.
+1. Clone the repository and enter the project directory.
 
 ```bash
 git clone <repository-url> brielle
 cd brielle
 ```
 
-2. Pasang dependency backend dan frontend.
+2. Install the backend and frontend dependencies.
 
 ```bash
 composer install
 npm install
 ```
 
-3. Buat file environment.
+3. Create the environment file.
 
 ```bash
 cp .env.example .env
 php artisan key:generate
 ```
 
-4. Buat database PostgreSQL, kemudian sesuaikan konfigurasi berikut di `.env`.
+4. Create a PostgreSQL database, then update the following settings in `.env`.
 
 ```env
 APP_NAME=Brielle
@@ -83,29 +83,29 @@ DB_USERNAME=postgres
 DB_PASSWORD=your_password
 ```
 
-5. Jalankan migrasi dan seeder.
+5. Run the migrations and seeders.
 
 ```bash
 php artisan migrate --seed
 ```
 
-6. Buat symbolic link untuk file storage.
+6. Create the storage symbolic link.
 
 ```bash
 php artisan storage:link
 ```
 
-7. Jalankan development server.
+7. Start the development environment.
 
 ```bash
 composer run dev
 ```
 
-Perintah tersebut menjalankan Laravel, queue worker, dan Vite secara bersamaan. Aplikasi dapat dibuka melalui `http://127.0.0.1:8000`.
+This command runs Laravel, the queue worker, and Vite concurrently. Open the application at `http://127.0.0.1:8000`.
 
-## Menjalankan Secara Terpisah
+## Running Services Separately
 
-Gunakan cara ini jika ingin menjalankan setiap proses pada terminal berbeda.
+Use this approach when you want to run each process in a separate terminal.
 
 ```bash
 php artisan serve
@@ -113,26 +113,26 @@ php artisan queue:listen --tries=1
 npm run dev
 ```
 
-Jika port `8000` atau `5173` sudah digunakan, tentukan port lain:
+If ports `8000` or `5173` are already in use, specify different ports:
 
 ```bash
 php artisan serve --port=8001
 npm run dev -- --port 5174
 ```
 
-Sesuaikan `APP_URL` jika port Laravel diubah.
+Update `APP_URL` when changing the Laravel port.
 
 ## Docker
 
-Docker Compose menyediakan service Laravel, Composer, dan PostgreSQL.
+Docker Compose provides Laravel, Composer, and PostgreSQL services.
 
-1. Salin dan sesuaikan environment.
+1. Copy and configure the environment file.
 
 ```bash
 cp .env.example .env
 ```
 
-Gunakan konfigurasi database berikut agar Laravel terhubung ke container PostgreSQL:
+Use the following database settings to connect Laravel to the PostgreSQL container:
 
 ```env
 DB_CONNECTION=pgsql
@@ -143,13 +143,13 @@ DB_USERNAME=laravel
 DB_PASSWORD=secret
 ```
 
-2. Pasang dependency PHP melalui container Composer.
+2. Install PHP dependencies through the Composer container.
 
 ```bash
 docker compose run --rm composer install
 ```
 
-3. Jalankan container dan siapkan aplikasi.
+3. Start the containers and prepare the application.
 
 ```bash
 docker compose up -d app db
@@ -158,30 +158,30 @@ docker compose exec app php artisan migrate --seed
 docker compose exec app php artisan storage:link
 ```
 
-4. Pasang dependency frontend dan jalankan Vite dari host.
+4. Install frontend dependencies and run Vite on the host machine.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Aplikasi Docker tersedia melalui `http://127.0.0.1:8000`.
+The Docker application is available at `http://127.0.0.1:8000`.
 
-Untuk menghentikan container:
+Stop the containers with:
 
 ```bash
 docker compose down
 ```
 
-Tambahkan flag `-v` hanya jika volume database juga ingin dihapus:
+Add the `-v` flag only when you also want to remove the database volume:
 
 ```bash
 docker compose down -v
 ```
 
-## Akun Development
+## Development Accounts
 
-Seeder membuat beberapa akun untuk pengembangan. Semua akun berikut menggunakan password `password`.
+The seeders create several accounts for local development. All accounts below use `password` as their password.
 
 | Role | Email |
 | --- | --- |
@@ -189,11 +189,11 @@ Seeder membuat beberapa akun untuk pengembangan. Semua akun berikut menggunakan 
 | Developer | `dev@example.com` |
 | Client | `client@example.com` |
 
-Akun ini hanya untuk environment lokal. Ganti atau hapus kredensial tersebut sebelum deployment.
+These accounts are intended for local environments only. Change or remove the credentials before deployment.
 
-## Integrasi WhatsApp
+## WhatsApp Integration
 
-Reset password dan customer support dapat menggunakan Wablas. Tambahkan konfigurasi berikut ke `.env` jika integrasi diperlukan:
+Password resets and customer support can use Wablas. Add the following configuration to `.env` when the integration is required:
 
 ```env
 WABLAS_API_KEY=
@@ -202,32 +202,32 @@ WABLAS_DOMAIN=sby.wablas.com
 WABLAS_CS_NUMBER=
 ```
 
-Tanpa kredensial Wablas, fitur yang mengirim pesan WhatsApp tidak dapat digunakan.
+Features that send WhatsApp messages will not work without valid Wablas credentials.
 
-## Perintah Development
+## Development Commands
 
-| Perintah | Kegunaan |
+| Command | Purpose |
 | --- | --- |
-| `composer run dev` | Menjalankan Laravel, queue worker, dan Vite |
-| `composer test` | Menjalankan seluruh test backend |
-| `npm run dev` | Menjalankan Vite development server |
-| `npm run build` | Membuat production frontend bundle |
-| `npm run build:ssr` | Membuat bundle browser dan SSR |
-| `npm run types` | Memeriksa TypeScript tanpa menghasilkan file |
-| `npm run format` | Memformat file dalam direktori `resources` |
-| `npm run format:check` | Memeriksa format tanpa mengubah file |
-| `npm run lint` | Menjalankan ESLint dan menerapkan perbaikan |
-| `vendor/bin/pint` | Memformat kode PHP |
+| `composer run dev` | Run Laravel, the queue worker, and Vite |
+| `composer test` | Run all backend tests |
+| `npm run dev` | Start the Vite development server |
+| `npm run build` | Create the production frontend bundle |
+| `npm run build:ssr` | Create the browser and SSR bundles |
+| `npm run types` | Check TypeScript without emitting files |
+| `npm run format` | Format files in the `resources` directory |
+| `npm run format:check` | Check formatting without modifying files |
+| `npm run lint` | Run ESLint and apply fixes |
+| `vendor/bin/pint` | Format PHP code |
 
 ## Testing
 
-Jalankan seluruh test backend:
+Run all backend tests:
 
 ```bash
 composer test
 ```
 
-Jalankan pemeriksaan frontend:
+Run the frontend quality checks:
 
 ```bash
 npm run types
@@ -235,39 +235,39 @@ npm run format:check
 npm run build
 ```
 
-## Struktur Project
+## Project Structure
 
 ```text
 app/
-├── Http/Controllers/       Controller per fitur dan role
-├── Http/Middleware/        Middleware autentikasi, role, dan appearance
-├── Models/                 Model Eloquent
-└── Enums/                  Enum domain aplikasi
+├── Http/Controllers/       Controllers grouped by feature and role
+├── Http/Middleware/        Authentication, role, and appearance middleware
+├── Models/                 Eloquent models
+└── Enums/                  Application domain enums
 
 database/
-├── migrations/             Skema database
-├── factories/              Factory untuk testing
-└── seeders/                Data development
+├── migrations/             Database schema
+├── factories/              Test data factories
+└── seeders/                Local development data
 
 resources/
-├── css/app.css             Design tokens dan global styles
-├── js/components/          Komponen React reusable
-├── js/layouts/             Layout autentikasi dan aplikasi
+├── css/app.css             Design tokens and global styles
+├── js/components/          Reusable React components
+├── js/layouts/             Authentication and application layouts
 ├── js/pages/               Inertia pages
-└── views/app.blade.php     Root document Inertia
+└── views/app.blade.php     Inertia root document
 
 routes/
-├── web.php                 Route publik dan workspace
-└── auth.php                Route proses autentikasi
+├── web.php                 Public and workspace routes
+└── auth.php                Authentication action routes
 
 tests/
-├── Feature/                Integration dan route tests
+├── Feature/                Integration and route tests
 └── Unit/                   Unit tests
 ```
 
 ## Production
 
-Sebelum deployment:
+Before deployment, run:
 
 ```bash
 composer install --no-dev --optimize-autoloader
@@ -277,8 +277,8 @@ php artisan migrate --force
 php artisan optimize
 ```
 
-Pastikan `APP_ENV=production`, `APP_DEBUG=false`, queue worker berjalan sebagai service, dan web server diarahkan ke direktori `public`.
+Set `APP_ENV=production` and `APP_DEBUG=false`, run the queue worker as a managed service, and configure the web server to use the `public` directory as its document root.
 
 ## License
 
-Project ini menggunakan lisensi MIT.
+This project is licensed under the MIT License.
