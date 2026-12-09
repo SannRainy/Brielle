@@ -3,6 +3,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowDownRight, ArrowRight, Asterisk, Bug, CircleDot, Clock3, CornerDownRight, Paperclip, UserRound } from 'lucide-react';
 
 type LandingPageProps = {
+    demoMode?: boolean;
     auth: {
         user: {
             name: string;
@@ -42,9 +43,9 @@ const roleRows = [
 ];
 
 export default function Landing() {
-    const { auth } = usePage<LandingPageProps>().props;
-    const primaryHref = auth.user ? '/dashboard' : '/register';
-    const primaryLabel = auth.user ? 'Enter workspace' : 'Create workspace';
+    const { auth, demoMode } = usePage<LandingPageProps>().props;
+    const primaryHref = auth.user ? '/dashboard' : demoMode ? '/demo/client' : '/register';
+    const primaryLabel = auth.user ? 'Enter workspace' : demoMode ? 'Try live demo' : 'Create workspace';
 
     return (
         <>
@@ -101,21 +102,58 @@ export default function Landing() {
                                         product context disappear.
                                     </p>
                                 </div>
-                                <div className="flex flex-wrap items-center gap-3">
-                                    <Link
-                                        href={primaryHref}
-                                        className="group inline-flex h-12 items-center gap-4 bg-ink px-5 font-mono text-[9px] font-semibold tracking-[0.14em] text-paper uppercase transition hover:bg-rust hover:text-white"
-                                    >
-                                        {primaryLabel}
-                                        <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
-                                    </Link>
-                                    {!auth.user && (
-                                        <Link
-                                            href="/login"
-                                            className="inline-flex h-12 items-center border border-ink/25 px-5 font-mono text-[9px] font-semibold tracking-[0.14em] uppercase hover:border-rust hover:text-rust"
-                                        >
-                                            View your workspace
-                                        </Link>
+                                <div className="space-y-4">
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        {demoMode && !auth.user ? (
+                                            <a
+                                                href={primaryHref}
+                                                className="group inline-flex h-12 items-center gap-4 bg-ink px-5 font-mono text-[9px] font-semibold tracking-[0.14em] text-paper uppercase transition hover:bg-rust hover:text-white"
+                                            >
+                                                {primaryLabel}
+                                                <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
+                                            </a>
+                                        ) : (
+                                            <Link
+                                                href={primaryHref}
+                                                className="group inline-flex h-12 items-center gap-4 bg-ink px-5 font-mono text-[9px] font-semibold tracking-[0.14em] text-paper uppercase transition hover:bg-rust hover:text-white"
+                                            >
+                                                {primaryLabel}
+                                                <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
+                                            </Link>
+                                        )}
+                                        {!auth.user && (
+                                            <Link
+                                                href="/login"
+                                                className="inline-flex h-12 items-center border border-ink/25 px-5 font-mono text-[9px] font-semibold tracking-[0.14em] uppercase hover:border-rust hover:text-rust"
+                                            >
+                                                View your workspace
+                                            </Link>
+                                        )}
+                                    </div>
+                                    {demoMode && (
+                                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                                            <span className="font-mono text-[9px] tracking-[0.14em] text-ink/50 uppercase">
+                                                Quick demo (no login):
+                                            </span>
+                                            <a
+                                                href="/demo/admin"
+                                                className="border border-ink/20 px-2.5 py-1 font-mono text-[9px] font-semibold tracking-[0.12em] uppercase transition hover:border-rust hover:text-rust"
+                                            >
+                                                Admin
+                                            </a>
+                                            <a
+                                                href="/demo/developer"
+                                                className="border border-ink/20 px-2.5 py-1 font-mono text-[9px] font-semibold tracking-[0.12em] uppercase transition hover:border-rust hover:text-rust"
+                                            >
+                                                Developer
+                                            </a>
+                                            <a
+                                                href="/demo/client"
+                                                className="border border-ink/20 px-2.5 py-1 font-mono text-[9px] font-semibold tracking-[0.12em] uppercase transition hover:border-rust hover:text-rust"
+                                            >
+                                                Client
+                                            </a>
+                                        </div>
                                     )}
                                 </div>
                             </div>

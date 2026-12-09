@@ -138,3 +138,13 @@ Route::middleware(['auth', 'role:client'])->prefix('client')->group(function () 
 
 
 require __DIR__ . '/auth.php';
+
+// Fallback to serve files stored on the public disk (e.g. /tmp/storage/app/public on Vercel)
+Route::get('/storage/{path}', function (string $path) {
+    $disk = \Illuminate\Support\Facades\Storage::disk('public');
+    if (!$disk->exists($path)) {
+        abort(404);
+    }
+
+    return response()->file($disk->path($path));
+})->where('path', '.*');

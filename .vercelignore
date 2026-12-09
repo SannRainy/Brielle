@@ -1,0 +1,11 @@
+/vendor
+/node_modules
+/.git
+/storage/*.key
+/storage/logs/*
+/storage/pail
+/tests
+/backup_database.sql
+/docker-compose.yml
+/Dockerfile
+/serve-with-temp.ps1

@@ -97,7 +97,8 @@ class PasswordResetController extends Controller
         }
 
         return Inertia::render('auth/verify-otp', [
-            'identifier' => $identifier
+            'identifier' => $identifier,
+            'demoOtp' => (!config('wablas.enabled', true) && config('app.demo_mode', false)) ? $otp : null,
         ]);
     }
 

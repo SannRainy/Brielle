@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use App\Models\User;
 use App\Enums\UserRole;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -72,6 +73,46 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
+    }
+
+    // GET /demo/{role}
+    public function demoLogin(Request $request, string $role)
+    {
+        if (!config('app.demo_mode', false)) {
+            abort(404);
+        }
+
+        $roleMap = [
+            'admin' => ['enum' => UserRole::Admin, 'email' => 'admin@example.com', 'name' => 'Admin Demo', 'phone' => '6285755836281'],
+            'developer' => ['enum' => UserRole::Developer, 'email' => 'dev@example.com', 'name' => 'Developer Demo', 'phone' => '6285755836281'],
+            'client' => ['enum' => UserRole::Client, 'email' => 'client@example.com', 'name' => 'Client Demo', 'phone' => '6287740174975'],
+        ];
+
+        $normalized = strtolower($role);
+        if (!isset($roleMap[$normalized])) {
+            abort(404);
+        }
+
+        $meta = $roleMap[$normalized];
+        $user = User::where('email', $meta['email'])->first()
+            ?? User::where('role', $meta['enum']->value)->first();
+
+        if (!$user) {
+            $user = User::create([
+                'id' => (string) Str::uuid(),
+                'name' => $meta['name'],
+                'email' => $meta['email'],
+                'password' => Hash::make('password'),
+                'role' => $meta['enum'],
+                'phone' => $meta['phone'],
+                'asal' => 'Jakarta',
+            ]);
+        }
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->to("/{$normalized}/dashboard");
     }
 
     // GET /me

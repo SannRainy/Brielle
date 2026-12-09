@@ -23,6 +23,24 @@ class WablasService
      */
     public function checkStatus()
     {
+        if (!config('wablas.enabled', true)) {
+            return [
+                'status' => false,
+                'disabled' => true,
+                'device_status' => 'PREVIEW_DISABLED',
+                'message' => 'Integrasi WhatsApp dinonaktifkan pada mode preview.',
+            ];
+        }
+
+        if (!$this->apiKey || !$this->secretKey || !$this->domain) {
+            return [
+                'status' => false,
+                'disabled' => true,
+                'device_status' => 'UNCONFIGURED',
+                'message' => 'Kredensial Wablas belum dikonfigurasi.',
+            ];
+        }
+
         $url = "https://{$this->domain}/api/device/info";
 
         try {
@@ -60,6 +78,15 @@ class WablasService
      */
     public function sendMessage($phoneNumber, $message)
     {
+        if (!config('wablas.enabled', true)) {
+            Log::info('[Preview Mode] WhatsApp message skipped.', ['phone' => $phoneNumber]);
+            return [
+                'status' => true,
+                'simulated' => true,
+                'message' => 'WhatsApp dinonaktifkan pada mode preview.',
+            ];
+        }
+
         if (!$this->apiKey || !$this->secretKey || !$this->domain) {
             Log::warning('Wablas credentials are not fully configured.');
             return ['status' => false, 'message' => 'Kredensial Wablas tidak lengkap.'];

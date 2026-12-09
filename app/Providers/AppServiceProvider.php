@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Services\NotificationSenderService;
 use Illuminate\Foundation\Console\ServeCommand;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -23,6 +24,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if (isset($_ENV['VERCEL']) || isset($_SERVER['VERCEL'])) {
+            $this->app->useStoragePath('/tmp/storage');
+        }
+
+        if ($this->app->environment('production')) {
+            URL::forceScheme('https');
+        }
+
         if (windows_os()) {
             // Keep essential Windows variables when the dev server is respawned.
             ServeCommand::$passthroughVariables = array_unique(array_merge(

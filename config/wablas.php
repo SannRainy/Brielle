@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'enabled' => env('WABLAS_ENABLED', true),
     'api_key' => env('WABLAS_API_KEY'),
     'secret_key' => env('WABLAS_SECRET_KEY'),
     'domain' => env('WABLAS_DOMAIN', 'sby.wablas.com'),

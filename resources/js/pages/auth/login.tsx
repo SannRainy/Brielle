@@ -2,11 +2,12 @@ import PasswordInput from '@/components/PasswordInput';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthShell from '@/layouts/auth-shell';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
 import { FormEvent } from 'react';
 
 export default function Login() {
+    const { demoMode } = usePage<{ demoMode?: boolean }>().props;
     const { data, setData, post, processing, errors } = useForm({ email: '', password: '' });
 
     const handleSubmit = (event: FormEvent) => {
@@ -74,6 +75,37 @@ export default function Login() {
                         Buat akun
                     </Link>
                 </p>
+
+                {demoMode && (
+                    <div className="mt-6 border border-ink/20 bg-panel/45 p-4">
+                        <p className="font-mono text-[9px] font-semibold tracking-[0.14em] text-rust uppercase">
+                            Preview Demo (Tanpa Login)
+                        </p>
+                        <p className="mt-1 text-xs text-ink/60">
+                            Masuk langsung ke workspace berdasarkan peran untuk mencoba fitur:
+                        </p>
+                        <div className="mt-3 grid grid-cols-3 gap-2">
+                            <a
+                                href="/demo/admin"
+                                className="flex h-10 items-center justify-center border border-ink/20 bg-paper font-mono text-[10px] font-semibold tracking-[0.1em] uppercase transition hover:border-rust hover:text-rust"
+                            >
+                                Admin
+                            </a>
+                            <a
+                                href="/demo/developer"
+                                className="flex h-10 items-center justify-center border border-ink/20 bg-paper font-mono text-[10px] font-semibold tracking-[0.1em] uppercase transition hover:border-rust hover:text-rust"
+                            >
+                                Developer
+                            </a>
+                            <a
+                                href="/demo/client"
+                                className="flex h-10 items-center justify-center border border-ink/20 bg-paper font-mono text-[10px] font-semibold tracking-[0.1em] uppercase transition hover:border-rust hover:text-rust"
+                            >
+                                Client
+                            </a>
+                        </div>
+                    </div>
+                )}
             </AuthShell>
         </>
     );
