@@ -21,26 +21,30 @@ class DashboardController extends Controller
         $data = Cache::remember('client_dashboard_v2_' . $user->id, 300, function () use ($user) {
             $projectIds = Project::where('client_id', $user->id)->pluck('id');
 
+            $bugs = Bug::with(['project:id,name', 'reporter', 'assignee', 'attachments'])
+                ->whereIn('project_id', $projectIds)
+                ->latest()
+                ->get();
+
+            $bugStatusStats = [
+                'open' => $bugs->where('status', 'open')->count(),
+                'in_progress' => $bugs->where('status', 'in_progress')->count(),
+                'resolved' => $bugs->where('status', 'resolved')->count(),
+                'closed' => $bugs->where('status', 'closed')->count(),
+            ];
+
             $stats = [
-                'bugReported' => Bug::whereIn('project_id', $projectIds)->count(),
-                'bugFixed' => Bug::whereIn('project_id', $projectIds)->whereIn('status', ['resolved', 'closed'])->count(),
+                'bugReported' => $bugs->count(),
+                'bugFixed' => $bugStatusStats['resolved'] + $bugStatusStats['closed'],
                 'activeProjects' => $projectIds->count(),
             ];
 
-            $bugStatusStats = [
-                'open' => Bug::whereIn('project_id', $projectIds)->where('status', 'open')->count(),
-                'in_progress' => Bug::whereIn('project_id', $projectIds)->where('status', 'in_progress')->count(),
-                'resolved' => Bug::whereIn('project_id', $projectIds)->where('status', 'resolved')->count(),
-                'closed' => Bug::whereIn('project_id', $projectIds)->where('status', 'closed')->count(),
-            ];
-
             // Trends: Bugs created in the last 7 days for client's projects
-            $trends = Bug::whereIn('project_id', $projectIds)
-                ->select(DB::raw('DATE(created_at) as date'), DB::raw('count(*) as count'))
-                ->where('created_at', '>=', Carbon::now()->subDays(7))
-                ->groupBy('date')
-                ->orderBy('date')
-                ->get();
+            $sevenDaysAgo = Carbon::now()->subDays(7)->startOfDay();
+            $trendsByDate = $bugs
+                ->filter(fn($bug) => $bug->created_at && $bug->created_at->gte($sevenDaysAgo))
+                ->groupBy(fn($bug) => $bug->created_at->format('Y-m-d'))
+                ->map->count();
 
             $bugTrends = [
                 'labels' => [],
@@ -50,31 +54,28 @@ class DashboardController extends Controller
             for ($i = 6; $i >= 0; $i--) {
                 $date = Carbon::now()->subDays($i)->format('Y-m-d');
                 $bugTrends['labels'][] = Carbon::now()->subDays($i)->format('d M');
-                $record = $trends->firstWhere('date', $date);
-                $bugTrends['data'][] = $record ? $record->count : 0;
+                $bugTrends['data'][] = $trendsByDate->get($date, 0);
             }
 
-            $recentBugs = Bug::with('project:id,name')
-                ->whereIn('project_id', $projectIds)
-                ->latest()
-                ->get()
+            $recentBugs = $bugs
                 ->map(fn($bug) => [
                     'id' => $bug->id,
                     'title' => $bug->title,
                     'project' => $bug->project?->name ?? 'Project tidak tersedia',
                     'status' => $bug->status,
-                    'full_bug' => $bug->load('reporter', 'assignee', 'attachments'),
-                ]);
+                    'full_bug' => $bug,
+                ])
+                ->values();
 
-            $devLogs = Bug::whereIn('project_id', $projectIds)
-                ->orderBy('updated_at', 'desc')
-                ->get()
+            $devLogs = $bugs
+                ->sortByDesc('updated_at')
                 ->map(fn($bug) => [
                     'id' => $bug->id,
                     'title' => "Bug '{$bug->title}' diperbarui",
                     'description' => 'Status diubah menjadi ' . ucwords(str_replace('_', ' ', $bug->status)) . ' pada ' . $bug->updated_at->format('d M Y'),
                     'icon' => '🔄',
-                ]);
+                ])
+                ->values();
 
             return compact('stats', 'recentBugs', 'devLogs', 'bugStatusStats', 'bugTrends');
         });

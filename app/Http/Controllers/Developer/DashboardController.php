@@ -40,13 +40,19 @@ class DashboardController extends Controller
             ];
         }
 
+        $resolvedBugs = Bug::where('assigned_to', $userId)
+            ->where('status', 'resolved')
+            ->whereNotNull('resolved_at')
+            ->whereDate('resolved_at', '>=', $weeks[0]['start'])
+            ->whereDate('resolved_at', '<=', $weeks[count($weeks) - 1]['end'])
+            ->get(['resolved_at']);
+
         $resolvedCounts = [];
         foreach ($weeks as $w) {
-            $count = Bug::where('assigned_to', $userId)
-                ->where('status', 'resolved')
-                ->whereDate('resolved_at', '>=', $w['start'])
-                ->whereDate('resolved_at', '<=', $w['end'])
-                ->count();
+            $count = $resolvedBugs->filter(function ($bug) use ($w) {
+                $date = $bug->resolved_at?->toDateString();
+                return $date && $date >= $w['start'] && $date <= $w['end'];
+            })->count();
 
             $resolvedCounts[] = $count;
         }

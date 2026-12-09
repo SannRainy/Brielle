@@ -27,12 +27,16 @@ const navItems = [
 ];
 
 export default function AppLayout({ children }: { children: ReactNode }) {
-    const { props, url } = usePage<{ auth: { user: User | null } }>();
-    const [unreadCount, setUnreadCount] = useState(0);
+    const { props, url } = usePage<{ auth: { user: User | null }; unreadNotificationsCount?: number }>();
+    const [unreadCount, setUnreadCount] = useState(props.unreadNotificationsCount ?? 0);
     const user = props.auth.user;
     const visibleNavItems = user
         ? navItems.filter((item) => item.roles.includes(user.role)).map((item) => ({ ...item, href: item.href.replace('{role}', user.role) }))
         : [];
+
+    useEffect(() => {
+        setUnreadCount(props.unreadNotificationsCount ?? 0);
+    }, [props.unreadNotificationsCount]);
 
     useEffect(() => {
         if (!user) return;
@@ -41,7 +45,6 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 .then((response) => response.json())
                 .then((data) => setUnreadCount(data.count))
                 .catch(() => setUnreadCount(0));
-        refreshUnreadCount();
         window.addEventListener('notifications:read', refreshUnreadCount);
         return () => window.removeEventListener('notifications:read', refreshUnreadCount);
     }, [user]);

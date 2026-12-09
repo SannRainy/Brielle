@@ -21,18 +21,26 @@ class DashboardController extends Controller
             $bugCount = Bug::count();
             $projectCount = Project::count();
 
+            $statusCounts = Bug::select('status', DB::raw('count(*) as total'))
+                ->groupBy('status')
+                ->pluck('total', 'status');
+
             $bugStatusStats = [
-                'open' => Bug::where('status', 'open')->count(),
-                'in_progress' => Bug::where('status', 'in_progress')->count(),
-                'resolved' => Bug::where('status', 'resolved')->count(),
-                'closed' => Bug::where('status', 'closed')->count(),
+                'open' => (int) ($statusCounts['open'] ?? 0),
+                'in_progress' => (int) ($statusCounts['in_progress'] ?? 0),
+                'resolved' => (int) ($statusCounts['resolved'] ?? 0),
+                'closed' => (int) ($statusCounts['closed'] ?? 0),
             ];
 
+            $priorityCounts = Bug::select('priority', DB::raw('count(*) as total'))
+                ->groupBy('priority')
+                ->pluck('total', 'priority');
+
             $bugPriorityStats = [
-                'low' => Bug::where('priority', 'low')->count(),
-                'medium' => Bug::where('priority', 'medium')->count(),
-                'high' => Bug::where('priority', 'high')->count(),
-                'critical' => Bug::where('priority', 'critical')->count(),
+                'low' => (int) ($priorityCounts['low'] ?? 0),
+                'medium' => (int) ($priorityCounts['medium'] ?? 0),
+                'high' => (int) ($priorityCounts['high'] ?? 0),
+                'critical' => (int) ($priorityCounts['critical'] ?? 0),
             ];
 
             // Trends: Bugs created in the last 7 days
